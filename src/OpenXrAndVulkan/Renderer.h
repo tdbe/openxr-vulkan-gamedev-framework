@@ -90,6 +90,6 @@ private:
 
     void ClearPipelines();
 
-    const int findExistingPipeline(const std::string& vertShader, 
-        const std::string& fragShader, const PipelineMaterialPayload& pipelineData) const;
+    const int findExistingPipeline(const size_t vertShader, const size_t fragShader, 
+                                   const PipelineMaterialPayload& pipelineData) const;
 };

@@ -5,31 +5,34 @@
 
 namespace Game
 {
-    /// [tdbe] Shared Component. Default CMaterial struct. Can treat as "uber material" data, or can make multiple versions of this.
+    /// [tdbe] Shared Component. Default CMaterial struct. Can either treat as "uber material" data, or can make multiple versions of this.
     /// When you create different "copies" of the same material (e.g. same shader & blending but different uniform properties (color etc)), 
-    /// please create them together (next to each other in the <see cref="GameDataPool<CMaterial>"/>) so that the renderer can batch them.
-    /// If you add a new material at runtime, you must use an already existing pipeline. (and you probably can't batch it)
-    /// (to batch materials with out of order pipelines, in the material buffer, we'd need a way to sort them, e.g. a new buffer just for 
-    /// pipelines, with CMaterial children with game Entity owners... not worth it)
+    /// please create them together (next to each other in the <see cref="GameDataPool<CMaterial>"/>) so that the renderer can batch them (update them on the gpu without switching pipelines).
+    /// You can take advantage of tiles/chunks in the pool to group them.
+    /// If you add a new material at runtime, you must use an already existing pipeline.
+    /// (to batch materials with out of order pipelines we'd need to create a buffer per pipeline or run a query to sort per pipeline)
     struct CMaterial : public GameComponent
     {
       public:
 
         DynamicMaterialUniformData dynamicUniformData = {};
-        // [tdbe] if you change any of the shaders, the renderer creates a new pipeline with the shaders.
-        std::string vertShaderName = "shaders/Diffuse.vert.spv";
-        std::string fragShaderName = "shaders/Diffuse.frag.spv";
-        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process is started.
-        /// So define how your material is blended, culled etc, before the game starts, before we create the <see cref="Renderer"/>.
-        PipelineMaterialPayload pipelineData = {};
-        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process gets started. 
-        /// Wraps a <see cref="vkPipeline"/>; 
-        /// A pipeline can be and is shared between materials which use the same shader / blend modes etc.
-        Pipeline* pipeline = nullptr;
+        
         /// [tdbe] gl_InstanceIndex in the shader
         uint32_t instanceCount = 1u;
         /// [tdbe] starting value of gl_InstanceIndex in the shader
         uint32_t firstInstance = 0u;
+        
+        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process is started.
+        /// So define how your material is blended, culled etc, before the game starts, before we create the <see cref="Renderer"/>.
+        PipelineMaterialPayload pipelineData = {};
+        
+        const std::string GetVertShaderName() const;
+        const std::string GetFragShaderName() const;
+        void SetVertShaderName(std::string newVertShader);
+        void SetFragShaderName(std::string newFragShader);
+        
+        Pipeline* GetPipeline();
+        void SetPipeline(Pipeline* pipeline);
 
         void SetVisible(bool isVisible)
         {
@@ -86,6 +89,14 @@ namespace Game
 
       private:
         bool isVisible = true; // [tdbe] whether or not it will be rendered.
-            
+        
+        // [tdbe] if you change any of the shaders, the renderer creates a new pipeline with the shaders when the <see cref="Renderer"/> process starts
+        std::string vertShaderName = "shaders/Diffuse.vert.spv";
+        std::string fragShaderName = "shaders/Diffuse.frag.spv";
+
+        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process gets started. 
+        /// Wraps a <see cref="vkPipeline"/>; 
+        /// A pipeline can be and is shared between materials which use the same shader / blend modes etc.
+        Pipeline* pipeline = nullptr;
     };
 }

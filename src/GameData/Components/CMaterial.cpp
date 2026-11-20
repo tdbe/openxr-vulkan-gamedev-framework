@@ -25,3 +25,46 @@ std::string CMaterial::GetName() const
     else
         return "NO_NAME_MATERIAL";
 }
+
+const std::string CMaterial::GetVertShaderName() const
+{
+    return vertShaderName;
+}
+
+const std::string CMaterial::GetFragShaderName() const
+{
+    return fragShaderName;
+}
+
+void CMaterial::SetVertShaderName(std::string newVertShader)
+{
+    if(pipeline == nullptr){
+        util::DebugError("[CMaterial]["+ id.PrintGlobalUID() +"][" + GetName() +
+                                            ">][SetVertShaderName]["+newVertShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
+    }
+    else{
+        vertShaderName = newVertShader;
+    }
+}
+
+void CMaterial::SetFragShaderName(std::string newFragShader)
+{
+    if(pipeline == nullptr){
+        util::DebugError("[CMaterial]["+ id.PrintGlobalUID() +"][" + GetName() +
+                                            ">][SetFragShaderName]["+newFragShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
+    }
+    else{
+        fragShaderName = newFragShader;
+    }
+}
+
+Pipeline* CMaterial::GetPipeline()
+{
+    return pipeline;
+}
+
+
+void CMaterial::SetPipeline(Pipeline* pipeline)
+{
+    this->pipeline = pipeline;
+}

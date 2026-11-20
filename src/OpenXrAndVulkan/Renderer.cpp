@@ -245,7 +245,9 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
                 if (mat->id.IsCleared())
                     continue;
                 // [tdbe] inefficient checking, but there aren't (ever) that many materials
-                int pipelineExistsAt = findExistingPipeline(mat->vertShaderName, mat->fragShaderName, mat->pipelineData);
+                int pipelineExistsAt = findExistingPipeline(mat->GetPipeline()->GetVertShaderHashedName(), 
+                                                            mat->GetPipeline()->GetFragShaderHashedName(), 
+                                                            mat->pipelineData);
                 // std::printf("[Renderer][log] pipelining materials: index: {%d}, shader.name: {%s}, exists: {%d}\n", i,
                 // materials[i]->fragShaderName.c_str(), pipelineExistsAt );
 
@@ -256,24 +258,24 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
 
                 if (pipelineExistsAt > -1)
                 {
-                    mat->pipeline = pipelines[pipelineExistsAt];
+                    mat->SetPipeline(pipelines[pipelineExistsAt]);
                 } // [tdbe] create a new pipeline from material shader name, with default parameters
                 else
                 {
                     pipelines.emplace_back(
                         new Pipeline(context, pipelineLayout, headset->getVkRenderPass(), 
-                                    mat->vertShaderName,
-                                    mat->fragShaderName, 
+                                    mat->GetVertShaderName(),
+                                    mat->GetFragShaderName(), 
                                     { vertexInputBindingDescription },
                                     {   vertexInputAttributePosition, 
                                         vertexInputAttributeNormal, 
                                         vertexInputAttributeColor, 
                                         vertexInputAttributeUv },                             
                                     mat->pipelineData));
-                                    mat->pipeline = pipelines[pipelines.size() - 1];
+                                    mat->SetPipeline(pipelines[pipelines.size() - 1]);
                 }
 
-                if (!mat->pipeline->IsValid())
+                if (!mat->GetPipeline()->IsValid())
                 {
                     util::DebugError("[Renderer] can't create vk pipeline for material! pipelines.size(): " +
                                     util::ToString(pipelines.size()) + "; mat->id: " + mat->id.PrintGlobalUID());
@@ -341,15 +343,15 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
 }
 
 // returns i of pipeline vectors, or -1 if a pipeline for these shaders hasn't been created yet.
-const int Renderer::findExistingPipeline(const std::string& vertShader,
-                                         const std::string& fragShader,
+const int Renderer::findExistingPipeline(const size_t vertShader,
+                                         const size_t fragShader,
                                          const PipelineMaterialPayload& pipelineData) const
 {
     for (size_t i = 0; i < pipelines.size(); i++)
     {
-        if (pipelines[i]->getVertShaderName() == vertShader && pipelines[i]->getFragShaderName() == fragShader)
+        if (pipelines[i]->GetVertShaderHashedName() == vertShader && pipelines[i]->GetFragShaderHashedName() == fragShader)
         {
-            if (pipelineData == pipelines[i]->getPipelineMaterialData())
+            if (pipelineData == pipelines[i]->GetPipelineMaterialData())
             {
                 return (int)i;
             }
@@ -406,11 +408,11 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     {
         for(size_t w = 0; w < gameWorlds.size(); w++)
         {
-            for (size_t t = 0; t < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items.size(); t++)
+            for (size_t chunk = 0; chunk < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items.size(); chunk++)
             {
-                for (size_t i = 0; i < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[t].size(); i++)
+                for (size_t i = 0; i < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk].size(); i++)
                 {
-                    const GameEntity* gameEntity = (GameEntity*)gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[t][i];
+                    const GameEntity* gameEntity = (GameEntity*)gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk][i];
                     size_t maxEntitiesSoFar = 0;
                     for(size_t k=0; k < gameEntity->id.worldIndex; k++)
                         maxEntitiesSoFar += gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
@@ -578,21 +580,21 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     Pipeline* lastpip = nullptr;
     for(size_t w = 0; w < gameWorlds.size(); w++)
     {
-        for (size_t t = 0; t < gameWorlds[w]->materialComponents->items.size(); t++)
+        for (size_t chunk = 0; chunk < gameWorlds[w]->materialComponents->items.size(); chunk++)
         {
-            for (size_t i = 0; i < gameWorlds[w]->materialComponents->items[t].size(); i++)
+            for (size_t i = 0; i < gameWorlds[w]->materialComponents->items[chunk].size(); i++)
             {
-                CMaterial* mat = gameWorlds[w]->materialComponents->items[t][i];
+                CMaterial* mat = gameWorlds[w]->materialComponents->items[chunk][i];
                 if (mat->id.IsCleared() || !mat->IsVisible())
                     continue;
 
-                Pipeline* pip = mat->pipeline;
+                Pipeline* pip = mat->GetPipeline();
                 if (lastpip != pip)
                 {
                     // khronos: "Once bound, a pipeline binding affects subsequent commands that interact with the given
                     // pipeline type in the command buffer until a different pipeline of the same type is bound to the bind
                     // point, or until the pipeline bind point is disturbed by binding a shader object"
-                    mat->pipeline->bindPipeline(commandBuffer);
+                    mat->GetPipeline()->bindPipeline(commandBuffer);
                 }
                 lastpip = pip;
 

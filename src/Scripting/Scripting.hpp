@@ -26,8 +26,8 @@ namespace Scripting
 
         CMaterial* skyMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("skyMaterialComp"));
-        skyMaterial->vertShaderName = "shaders/Sky.vert.spv";
-        skyMaterial->fragShaderName = "shaders/Sky.frag.spv";
+        skyMaterial->SetVertShaderName("shaders/Sky.vert.spv");
+        skyMaterial->SetFragShaderName("shaders/Sky.frag.spv");
         skyMaterial->pipelineData.blendEnable = VK_FALSE;
         skyMaterial->pipelineData.depthTestEnable = VK_FALSE;
         skyMaterial->pipelineData.depthWriteEnable = VK_TRUE;
@@ -38,8 +38,8 @@ namespace Scripting
 
         CMaterial* diffuseMetalishMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("diffuseMetalishMaterialComp"));
-        diffuseMetalishMaterial->vertShaderName = "shaders/Diffuse.vert.spv";
-        diffuseMetalishMaterial->fragShaderName = "shaders/Diffuse.frag.spv";
+        diffuseMetalishMaterial->SetVertShaderName("shaders/Diffuse.vert.spv");
+        diffuseMetalishMaterial->SetFragShaderName("shaders/Diffuse.frag.spv");
         diffuseMetalishMaterial->pipelineData.blendEnable = VK_FALSE;
         diffuseMetalishMaterial->pipelineData.depthTestEnable = VK_TRUE;
         diffuseMetalishMaterial->pipelineData.depthWriteEnable = VK_TRUE;
@@ -51,8 +51,8 @@ namespace Scripting
 
         CMaterial* diffuseStoneMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("diffuseStoneMaterialComp"));
-        diffuseStoneMaterial->vertShaderName = "shaders/Diffuse.vert.spv";
-        diffuseStoneMaterial->fragShaderName = "shaders/Diffuse.frag.spv";
+        diffuseStoneMaterial->SetVertShaderName("shaders/Diffuse.vert.spv");
+        diffuseStoneMaterial->SetFragShaderName("shaders/Diffuse.frag.spv");
         diffuseStoneMaterial->pipelineData.blendEnable = VK_FALSE;
         diffuseStoneMaterial->pipelineData.depthTestEnable = VK_TRUE;
         diffuseStoneMaterial->pipelineData.depthWriteEnable = VK_TRUE;
@@ -63,8 +63,8 @@ namespace Scripting
 
         CMaterial* textMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("textMaterialComp"));
-        textMaterial->vertShaderName = "shaders/Diffuse.vert.spv";
-        textMaterial->fragShaderName = "shaders/Diffuse.frag.spv";
+        textMaterial->SetVertShaderName("shaders/Diffuse.vert.spv");
+        textMaterial->SetFragShaderName("shaders/Diffuse.frag.spv");
         textMaterial->pipelineData.blendEnable = VK_FALSE;
         textMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         textMaterial->dynamicUniformData.colorMultiplier = glm::vec4(1.0f);
@@ -75,8 +75,8 @@ namespace Scripting
 
         CMaterial* logoMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("logoMaterialComp"));
-        logoMaterial->vertShaderName = "shaders/Diffuse.vert.spv";
-        logoMaterial->fragShaderName = "shaders/Diffuse.frag.spv";
+        logoMaterial->SetVertShaderName("shaders/Diffuse.vert.spv");
+        logoMaterial->SetFragShaderName("shaders/Diffuse.frag.spv");
         logoMaterial->pipelineData.blendEnable = VK_FALSE;
         logoMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         logoMaterial->dynamicUniformData.colorMultiplier = glm::vec4(1.0f);
@@ -89,8 +89,8 @@ namespace Scripting
 
         CMaterial* groundMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("groundMaterialComp"));
-        groundMaterial->vertShaderName = "shaders/Ground.vert.spv";
-        groundMaterial->fragShaderName = "shaders/Ground.frag.spv";
+        groundMaterial->SetVertShaderName("shaders/Ground.vert.spv");
+        groundMaterial->SetFragShaderName("shaders/Ground.frag.spv");
         groundMaterial->pipelineData.blendEnable = VK_FALSE;
         groundMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         // groundMaterial->dynamicUniformData.colorMultiplier = glm::vec4(0.1f, 0.08f, 0.12f, 1.0f);
@@ -100,8 +100,8 @@ namespace Scripting
 
         CMaterial* lightMaterial = // [tdbe] represents/displays the visible "bulb" or "fixture" of a light component
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("lightMaterialComp"));
-        lightMaterial->vertShaderName = "shaders/Light.vert.spv";
-        lightMaterial->fragShaderName = "shaders/Light.frag.spv";
+        lightMaterial->SetVertShaderName("shaders/Light.vert.spv");
+        lightMaterial->SetFragShaderName("shaders/Light.frag.spv");
         lightMaterial->pipelineData.blendEnable = VK_FALSE;
         lightMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         lightMaterial->dynamicUniformData.colorMultiplier = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -110,8 +110,8 @@ namespace Scripting
 
         CMaterial* tentacleMaterial = 
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("tentacleLightMaterialComp"));
-        tentacleMaterial->vertShaderName = "shaders/LightTentacle.vert.spv";
-        tentacleMaterial->fragShaderName = "shaders/LightTentacle.frag.spv";
+        tentacleMaterial->SetVertShaderName("shaders/LightTentacle.vert.spv");
+        tentacleMaterial->SetFragShaderName("shaders/LightTentacle.frag.spv");
         tentacleMaterial->pipelineData.blendEnable = VK_FALSE;
         tentacleMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         tentacleMaterial->dynamicUniformData.colorMultiplier = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -121,8 +121,8 @@ namespace Scripting
 
         CMaterial* squidMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("squidMaterialComp"));
-        squidMaterial->vertShaderName = "shaders/TripShader.vert.spv";
-        squidMaterial->fragShaderName = "shaders/TripShader.frag.spv";
+        squidMaterial->SetVertShaderName("shaders/TripShader.vert.spv");
+        squidMaterial->SetFragShaderName("shaders/TripShader.frag.spv");
         squidMaterial->pipelineData.blendEnable = VK_FALSE;
         squidMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         squidMaterial->dynamicUniformData.colorMultiplier = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -132,8 +132,8 @@ namespace Scripting
 
         CMaterial* eyeMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("diffuseEyesMaterialComp"));
-        eyeMaterial->vertShaderName = "shaders/EyeShader.vert.spv";
-        eyeMaterial->fragShaderName = "shaders/EyeShader.frag.spv";
+        eyeMaterial->SetVertShaderName("shaders/EyeShader.vert.spv");
+        eyeMaterial->SetFragShaderName("shaders/EyeShader.frag.spv");
         eyeMaterial->pipelineData.blendEnable = VK_FALSE;
         eyeMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_BACK_BIT;
         eyeMaterial->dynamicUniformData.colorMultiplier = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
@@ -143,8 +143,8 @@ namespace Scripting
         
         CMaterial* handsMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("handsMaterialComp"));
-        handsMaterial->vertShaderName = "shaders/Hands.vert.spv";
-        handsMaterial->fragShaderName = "shaders/Hands.frag.spv";
+        handsMaterial->SetVertShaderName("shaders/Hands.vert.spv");
+        handsMaterial->SetFragShaderName("shaders/Hands.frag.spv");
         handsMaterial->pipelineData.blendEnable = VK_FALSE;
         handsMaterial->pipelineData.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         handsMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_NONE;
@@ -158,8 +158,8 @@ namespace Scripting
         // (and the vertex shader consuming gl_InstanceIndex)
         diffuseTripIcosphereMaterial->instanceCount = 104u;
         diffuseTripIcosphereMaterial->firstInstance = 1u; 
-        diffuseTripIcosphereMaterial->vertShaderName = "shaders/TripShader.vert.spv";
-        diffuseTripIcosphereMaterial->fragShaderName = "shaders/TripShader.frag.spv";
+        diffuseTripIcosphereMaterial->SetVertShaderName("shaders/TripShader.vert.spv");
+        diffuseTripIcosphereMaterial->SetFragShaderName("shaders/TripShader.frag.spv");
         diffuseTripIcosphereMaterial->pipelineData.blendEnable = VK_FALSE;
         diffuseTripIcosphereMaterial->pipelineData.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         diffuseTripIcosphereMaterial->pipelineData.cullMode = VkCullModeFlagBits::VK_CULL_MODE_NONE;
@@ -174,8 +174,8 @@ namespace Scripting
 
         CMaterial* glassMaterialB = gameData.mainEntityWorld->materialComponents->GetItem(
             gameData.namedMaterialComponentIDs.left.at("glassTransparentBackfaceMaterialComp"));
-        glassMaterialB->vertShaderName = "shaders/DiffuseTransparent.vert.spv";
-        glassMaterialB->fragShaderName = "shaders/DiffuseTransparent.frag.spv";
+        glassMaterialB->SetVertShaderName("shaders/DiffuseTransparent.vert.spv");
+        glassMaterialB->SetFragShaderName("shaders/DiffuseTransparent.frag.spv");
         glassMaterialB->pipelineData.blendEnable = VK_TRUE;
         glassMaterialB->pipelineData.depthTestEnable = VK_TRUE;
         glassMaterialB->pipelineData.depthWriteEnable = VK_TRUE;
@@ -193,8 +193,8 @@ namespace Scripting
 
         CMaterial* glassMaterialF = gameData.mainEntityWorld->materialComponents->GetItem(
             gameData.namedMaterialComponentIDs.left.at("glassTransparentFrontfaceMaterialComp"));
-        glassMaterialF->vertShaderName = "shaders/DiffuseTransparent.vert.spv";
-        glassMaterialF->fragShaderName = "shaders/DiffuseTransparent.frag.spv";
+        glassMaterialF->SetVertShaderName("shaders/DiffuseTransparent.vert.spv");
+        glassMaterialF->SetFragShaderName("shaders/DiffuseTransparent.frag.spv");
         glassMaterialF->pipelineData.blendEnable = VK_TRUE;
         glassMaterialF->pipelineData.depthTestEnable = VK_TRUE;
         glassMaterialF->pipelineData.depthWriteEnable = VK_TRUE;
@@ -214,8 +214,8 @@ namespace Scripting
 
         CMaterial* bikeMaterialB = 
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("bikeTransparentBackfaceMaterialComp"));
-        bikeMaterialB->vertShaderName = "shaders/DiffuseTransparent.vert.spv";
-        bikeMaterialB->fragShaderName = "shaders/DiffuseTransparent.frag.spv";
+        bikeMaterialB->SetVertShaderName("shaders/DiffuseTransparent.vert.spv");
+        bikeMaterialB->SetFragShaderName("shaders/DiffuseTransparent.frag.spv");
         bikeMaterialB->pipelineData.blendEnable = VK_TRUE;
         bikeMaterialB->pipelineData.depthTestEnable = VK_TRUE;
         bikeMaterialB->pipelineData.depthWriteEnable = VK_TRUE;
@@ -232,8 +232,8 @@ namespace Scripting
 
         CMaterial* bikeMaterialF =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("bikeTransparentFrontfaceMaterialComp"));
-        bikeMaterialF->vertShaderName = "shaders/DiffuseTransparent.vert.spv";
-        bikeMaterialF->fragShaderName = "shaders/DiffuseTransparent.frag.spv";
+        bikeMaterialF->SetVertShaderName("shaders/DiffuseTransparent.vert.spv");
+        bikeMaterialF->SetFragShaderName("shaders/DiffuseTransparent.frag.spv");
         bikeMaterialF->pipelineData.blendEnable = VK_TRUE;
         bikeMaterialF->pipelineData.depthTestEnable = VK_TRUE;
         bikeMaterialF->pipelineData.depthWriteEnable = VK_TRUE;
@@ -258,8 +258,8 @@ namespace Scripting
         // (and the vertex shader consuming gl_InstanceIndex)
         diffuseTransparentInstancedB->instanceCount = 75u;
         diffuseTransparentInstancedB->firstInstance = 0u;
-        diffuseTransparentInstancedB->vertShaderName = "shaders/DiffuseTransparent.vert.spv";
-        diffuseTransparentInstancedB->fragShaderName = "shaders/DiffuseTransparent.frag.spv";
+        diffuseTransparentInstancedB->SetVertShaderName("shaders/DiffuseTransparent.vert.spv");
+        diffuseTransparentInstancedB->SetFragShaderName("shaders/DiffuseTransparent.frag.spv");
         diffuseTransparentInstancedB->pipelineData.blendEnable = VK_TRUE;
         diffuseTransparentInstancedB->pipelineData.depthTestEnable = VK_TRUE;
         diffuseTransparentInstancedB->pipelineData.depthWriteEnable = VK_TRUE;
@@ -281,8 +281,8 @@ namespace Scripting
         // (and the vertex shader consuming gl_InstanceIndex)
         diffuseTransparentInstancedF->instanceCount = 75u;
         diffuseTransparentInstancedF->firstInstance = 0u;
-        diffuseTransparentInstancedF->vertShaderName = "shaders/DiffuseTransparent.vert.spv";
-        diffuseTransparentInstancedF->fragShaderName = "shaders/DiffuseTransparent.frag.spv";
+        diffuseTransparentInstancedF->SetVertShaderName("shaders/DiffuseTransparent.vert.spv");
+        diffuseTransparentInstancedF->SetFragShaderName("shaders/DiffuseTransparent.frag.spv");
         diffuseTransparentInstancedF->pipelineData.blendEnable = VK_TRUE;
         diffuseTransparentInstancedF->pipelineData.depthTestEnable = VK_TRUE;
         diffuseTransparentInstancedF->pipelineData.depthWriteEnable = VK_TRUE;
@@ -302,8 +302,8 @@ namespace Scripting
 
         CMaterial* skyOfChaperoneMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("skyOfChaperoneMaterialComp"));
-        skyOfChaperoneMaterial->vertShaderName = "shaders/SkyOfChaperone.vert.spv";
-        skyOfChaperoneMaterial->fragShaderName = "shaders/SkyOfChaperone.frag.spv";
+        skyOfChaperoneMaterial->SetVertShaderName("shaders/SkyOfChaperone.vert.spv");
+        skyOfChaperoneMaterial->SetFragShaderName("shaders/SkyOfChaperone.frag.spv");
         skyOfChaperoneMaterial->pipelineData.blendEnable = VK_TRUE;
         skyOfChaperoneMaterial->pipelineData.depthTestEnable = VK_TRUE;
         skyOfChaperoneMaterial->pipelineData.depthWriteEnable = VK_TRUE;
@@ -323,8 +323,8 @@ namespace Scripting
 
         CMaterial* floorGridMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("floorGridMaterialComp"));
-        floorGridMaterial->vertShaderName = "shaders/GridGround.vert.spv";
-        floorGridMaterial->fragShaderName = "shaders/GridGround.frag.spv";
+        floorGridMaterial->SetVertShaderName("shaders/GridGround.vert.spv");
+        floorGridMaterial->SetFragShaderName("shaders/GridGround.frag.spv");
         floorGridMaterial->pipelineData.blendEnable = VK_TRUE;
         floorGridMaterial->pipelineData.depthTestEnable = VK_FALSE;
         floorGridMaterial->pipelineData.depthWriteEnable = VK_FALSE;
@@ -341,8 +341,8 @@ namespace Scripting
 
         CMaterial* ceilingGridMaterial =
             gameData.mainEntityWorld->materialComponents->GetItem(gameData.namedMaterialComponentIDs.left.at("ceilingGridMaterialComp"));
-        ceilingGridMaterial->vertShaderName = "shaders/GridSimple.vert.spv";
-        ceilingGridMaterial->fragShaderName = "shaders/GridSimple.frag.spv";
+        ceilingGridMaterial->SetVertShaderName("shaders/GridSimple.vert.spv");
+        ceilingGridMaterial->SetFragShaderName("shaders/GridSimple.frag.spv");
         ceilingGridMaterial->pipelineData.blendEnable = VK_TRUE;
         ceilingGridMaterial->pipelineData.depthTestEnable = VK_FALSE;
         ceilingGridMaterial->pipelineData.depthWriteEnable = VK_FALSE;
