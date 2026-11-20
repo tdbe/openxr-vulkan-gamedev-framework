@@ -102,13 +102,9 @@ namespace Game
         /// here we just mark that components {X,Y,Z} were disassociated from game entity E.
         void ClearComponentIDs();
 
-        /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        /// [tdbe] Clear this item (and mark it as Free in its pool).
+        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override;
-        /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        virtual void NotifyItemVersionChanged() override;
 
         /// [tdbe] e.g. whether or not it will be part of the active game. Some components also have an isVisible.
         void SetEnabled(bool enabled);

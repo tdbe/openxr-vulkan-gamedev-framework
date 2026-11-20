@@ -80,7 +80,8 @@ namespace Game
             }
         } id;
 
-        /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
+        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false)
         {
             #ifdef DEBUG_VERBOSE
@@ -88,15 +89,6 @@ namespace Game
                 util::DebugLog("[Game][GameDataId]\t Id Cleared: " + this->id.PrintGlobalUID());
             #endif
             id.Clear();
-        };
-
-        /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        virtual void NotifyItemVersionChanged()
-        {
-            #ifdef DEBUG_VERBOSE
-            //util::DebugLog("[Game][GameComponent]\t On NotifyItemVersionChanged: " + this->id.PrintGlobalUID());
-            #endif
         };
 
         GameDataId(GameDataId::ID id = { 0, 0, 0, 0, 0 })

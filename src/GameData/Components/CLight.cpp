@@ -21,6 +21,8 @@ GameEntity* CLight::GetOwner() const
     return found;
 }
 
+/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+/// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
 void CLight::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 {
     #ifdef DEBUG_VERBOSE
@@ -31,11 +33,6 @@ void CLight::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
     shaderMatrix = glm::mat4(1.0f);
     colorAndIntensity = glm::vec4(1.0f);
     isVisible = true;// [tdbe] don't worry, items with empty versions don't get rendered
-}
-
-void CLight::NotifyItemVersionChanged()
-{
-    GameComponent::NotifyItemVersionChanged();
 }
 
 glm::mat4 CLight::GetOwnerTransformWorldMatrix()

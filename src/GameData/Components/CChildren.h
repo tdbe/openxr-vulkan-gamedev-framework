@@ -75,7 +75,8 @@ namespace Game
 			children->clear();
 		};
         
-        /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
+        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override
         {
             #ifdef DEBUG_VERBOSE
@@ -85,13 +86,7 @@ namespace Game
             ClearChildren(!unsafe);
             GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
         };
-
-        /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-        virtual void NotifyItemVersionChanged() override
-        {
-            GameComponent::NotifyItemVersionChanged();
-        };
-
+        
         /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
         CChildren(GameDataId::ID id = {}, GameDataId::ID owner = {});
         ~CChildren();

@@ -83,19 +83,14 @@ void GameComponent::ClearOwnerIDs()
     }
 };
 
-/// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
-/// todo: accessing this should be restricted to <see cref"GameDataPool"/>
+/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+/// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
 void GameComponent::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 {
     if (!unsafe)
         ClearItemDependencies();
     ClearOwnerIDs();
     GameDataId::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
-}
-
-void GameComponent::NotifyItemVersionChanged()
-{
-    GameDataId::NotifyItemVersionChanged();
 }
 
 void GameComponent::ClearItemDependencies()

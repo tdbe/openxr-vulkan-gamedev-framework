@@ -21,6 +21,8 @@ GameEntityObject::GameEntityObject(GameDataId::ID id,
     //RaiseGameEntityObjectAdded();
 }
 
+/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+/// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
 void GameEntityObject::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 {
     #ifdef DEBUG_VERBOSE
@@ -31,11 +33,11 @@ void GameEntityObject::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromSt
     GameEntity::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
 }
 
-void Game::GameEntityObject::NotifyItemVersionChanged()
-{
-    GameEntity::NotifyItemVersionChanged();
-    RaiseGameEntityObjectAdded();
-}
+/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+//void Game::GameEntityObject::NotifyItemVersionChanged()
+//{
+//    RaiseGameEntityObjectAdded();
+//}
 
 void GameEntityObject::SetName(std::string name)
 {

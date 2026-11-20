@@ -74,17 +74,14 @@ void GameEntity::ClearComponentIDs()
     }
 }
 
+/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+/// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
 void GameEntity::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 {
     if (!unsafe)
         ClearItemDependencies();
     ClearComponentIDs();
     GameDataId::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
-}
-
-void Game::GameEntity::NotifyItemVersionChanged()
-{
-    GameDataId::NotifyItemVersionChanged();
 }
 
 void Game::GameEntity::SetEnabled(bool enabled)

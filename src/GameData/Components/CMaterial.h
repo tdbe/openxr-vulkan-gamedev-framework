@@ -54,8 +54,8 @@ namespace Game
             return foundVec;
         };
 
-        /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
+        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe = false, bool clearDataLoadedFromStorage = false) override
         {
             #ifdef DEBUG_VERBOSE
@@ -71,13 +71,6 @@ namespace Game
             isVisible = true; // [tdbe] don't worry, items with empty versions don't get rendered
         };
 
-        /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        virtual void NotifyItemVersionChanged() override 
-        {
-            GameComponent::NotifyItemVersionChanged();
-        };
-        
         /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
         void SetName(std::string name);
 

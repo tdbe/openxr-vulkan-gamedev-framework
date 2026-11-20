@@ -22,13 +22,9 @@ namespace Game
         void ClearOwnerId(GameDataId::ID owner);
         void ClearOwnerIDs();
 
-        /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        /// Clear this item (and mark it as Free in its pool).
+        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override;
-        /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        virtual void NotifyItemVersionChanged() override;
 
         /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember to add it to some <see cref="GameEntity"/> or <see cref="GameEntityObject"/>.
