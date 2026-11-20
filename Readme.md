@@ -69,11 +69,11 @@ In any case, thanks to open-source (as opposed to commercial / AAA) you can now 
 
 ## Physics
 
-* There's support for running jobs on `CBounds` components (generated at model load time), with proper functions for AABB intersection or enclosure tests, plane tests, rectangular selection (even at non-Axis-Aligned angles) / frustum casting, raycasting.
+* There's support for running jobs on AABB `CBounds` components (generated at model load time), with proper functions for AABB intersection or enclosure tests, plane tests, rectangular selection (even at non-Axis-Aligned angles) / frustum casting, raycasting.
 
 * There's a concept of ground in the locomotion system.
 
-* But `TODO:` no actual Physics library added.
+* `TODO:` add Rigidbldy physics via [https://github.com/jrouwe/JoltPhysics](https://github.com/jrouwe/JoltPhysics).
 
 ## Animation
 

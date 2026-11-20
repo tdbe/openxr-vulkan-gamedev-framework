@@ -7,7 +7,8 @@ For XR/gaming use Windows (x64) (and CMake/Clang or MSVC). To keep it cross-plat
 ### To use Visual Studio
 
 - Install Visual Studio Community, with `Desktop development with C++` (including MSVC and/or CMake or Clang, Windows 11 SDK etc.).
-- Download Vulkan SDK: https://vulkan.lunarg.com/sdk/home#windows
+- Install Vulkan SDK: https://vulkan.lunarg.com/sdk/home#windows
+- Make sure your visual studio also has VCPKG installed (used to download c++ libraries) (or install it from [here](https://github.com/microsoft/vcpkg))
 
 If you want to stick with Visual Studio, that's it. You're done. Just open the folder in VS and you can click the green play button 🙂 It will recognize the CMakeLists, no need for a `.sln`.
 
@@ -15,7 +16,8 @@ If you want to stick with Visual Studio, that's it. You're done. Just open the f
 
 ### To use VSCode
 
-- Download Vulkan SDK: https://vulkan.lunarg.com/sdk/home#windows
+- Install Vulkan SDK: https://vulkan.lunarg.com/sdk/home#windows
+- Install [VCPKG](https://github.com/microsoft/vcpkg) (used to download c++ libraries)
 
 For the most gamedev-friendly, least worries, "it just works", method of compiling & building C++, just set VSCode to find and use an existing compiler - and the one you probably already have is the MSVC compiler / cl.exe from your Visual Studio (Community):
 
@@ -31,7 +33,9 @@ For the most gamedev-friendly, least worries, "it just works", method of compili
 
 Now you can build & run from VSCode, and all you have to worry about any more is update your cmake files to manually add any new cpp/h/hpp files you create etc.
 
-(These processes should be less clownshoes opaque, self-errorponed, and laborious, after like 50 years, don't you agree my fellow hoo-man who wants to just also have time for a semblance of a life? Eh..)
+Note that VSCode doesn't have any "clean and build" command like visual studio does, and no info about it anywhere. The easiest equivalent is to, if you're in doubt (e.g. you get stale linker errors), delete the `build/msvc-x64/src` source folder, or even the `build/msvc-x64/external` libraries one. This forces the compiler to rebuild all those files instead of choosing which to look at.
+
+(These processes should be less clownshoes opaque, self-errorponed, and laborious, after like 50 years, don't you agree my fellow hoo-man who wants to also have time for a semblance of a life? Eh..)
 
 ------------------
 

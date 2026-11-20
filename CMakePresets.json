@@ -9,7 +9,7 @@
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/msvc-x64",
 	  "cacheVariables": {
-        "CMAKE_TOOLCHAIN_FILE": "${sourceDir}/build/msvc-x64/vcpkg-scripts/vcpkg.cmake"
+        "CMAKE_TOOLCHAIN_FILE": "$penv{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
       },
       "environment": {
         "PATH": "$penv{PATH}"
