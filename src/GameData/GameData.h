@@ -52,7 +52,7 @@ namespace Game
             static const uint64_t FREE = 0ULL;
             static const uint64_t GAME_ENTITIES = 1ULL<<0;
             static const uint64_t GAME_ENTITY_OBJECTS = 1ULL<<1;
-            
+            // [tdbe] Note: always update this when adding a new type
             static const uint64_t TRANSFORM_COMPONENTS = 1ULL<<2;
             static const uint64_t PARENT_COMPONENTS = 1ULL<<3;
             static const uint64_t CHILDREN_COMPONENTS = 1ULL<<4;
@@ -64,8 +64,9 @@ namespace Game
             static const uint64_t A_NPC_MYSTERY_SPHERE = 1ULL<<62;
             static const uint64_t A_NPC_SQUID = 1ULL<<63;
             
+            // [tdbe] Note: always update this when adding a new type
             static const inline std::vector<uint64_t> typeUIDsForPools = {GAME_ENTITY_OBJECTS, TRANSFORM_COMPONENTS, PARENT_COMPONENTS, CHILDREN_COMPONENTS, BOUNDS_COMPONENTS, A_NPC_SQUID, A_NPC_MYSTERY_SPHERE};
-            
+            // [tdbe] Note: always update this when adding a new type
             static std::uint64_t FromTypeIndex(std::type_index typeIndex);
             static std::type_index ToTypeIndex(uint64_t typeUID);
             static std::string ToString(const uint64_t typeUID);
@@ -117,9 +118,9 @@ namespace Game
             /// multiple Models can use the same MeshData; we load the meshData into models
             GameDataPool<CModel>* modelComponents = nullptr;
             /// [tdbe] components with ids and versions ((weak) "references"); and know their owner(s).
-            /// Just having different materials won't really affect rendering performance; rederer queues per-model right now. 
             /// We have global, per mesh, and per material data, all found in these Materials. The data modifies the
             /// vulkan descriptor or pipeline used if you change a corresponding property.
+            /// Drawcalls grouped per pipeline & material, then per model.
             GameDataPool<CMaterial>* materialComponents = nullptr;
           #pragma endregion Shared Components
         
@@ -140,10 +141,10 @@ namespace Game
         /// [tdbe] vfx objects need to be processsed at the end (because their materials need special late drawcalls)
         GameWorld* vfxEntityWorld = nullptr;
         /// [tdbe] NOTE: when you create a new game world you need to add it here so you can fetch it later e.g. from IDs or for rendering.
-        /// [tdbe] NOTE: The index because is also saved in the component and entity IDs for reference. 
+        /// [tdbe] NOTE: The index is also saved in the component and entity IDs for reference. 
         std::vector<GameWorld*> gameWorlds;
-        int GameWorldsIndexOf(GameWorld* gameWorld){
-            for (size_t i=0; i < gameWorlds.size(); i++){
+        int16_t GameWorldsIndexOf(GameWorld* gameWorld){
+            for (int16_t i=0; i < gameWorlds.size(); i++){
                 if(gameWorlds[i] == gameWorld)
                         return i;
             }

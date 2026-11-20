@@ -12,6 +12,7 @@ namespace Game
 	struct GameDataId
 	{
         static const uint32_t FREE = 0;
+        
         /// [tdbe] Essentially used as a weak reference in the data spans in <see cref="GameData"/>.
         /// worldIndex:typeUID:chunkIndex:indexInChunk:version and typeIndex
         /// The ID is a little big/verbose but the aim is to not obfuscate or compromise real-world game-making convenience.
@@ -34,10 +35,6 @@ namespace Game
             
             /// [tdbe] the above entries can be found in one of multiple game worlds.
             int16_t worldIndex = 0;
-
-            /// [tdbe] Allows the convenience of static cast find by type (but doesn't find your object if it's derived from this type).
-            /// (you must set this to the topmost inheritor of this class e.g. a <see cref="GameEntityObject"/>)
-            std::type_index typeIndex = std::type_index(typeid(int));
 
             /// [tdbe] counts as if deleted
             bool IsCleared() const
@@ -102,12 +99,11 @@ namespace Game
             #endif
         };
 
-        GameDataId(GameDataId::ID id = { 0, 0, 0, 0, 0, std::type_index(typeid(int)) })
+        GameDataId(GameDataId::ID id = { 0, 0, 0, 0, 0 })
         {
             this->id.indexInChunk = id.indexInChunk;
             this->id.version = id.version;
             this->id.chunkIndex = id.chunkIndex;
-            this->id.typeIndex = id.typeIndex;
             this->id.typeUID = id.typeUID;
             this->id.worldIndex = id.worldIndex;
 		};

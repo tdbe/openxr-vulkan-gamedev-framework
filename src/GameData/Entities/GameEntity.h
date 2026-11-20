@@ -7,16 +7,16 @@
 
 namespace Game
 {
-    /// [tdbe] Note on chunking memory layout, cache: The entity contains certain somewhat expandable data ie std::vector<GameDataId::ID> components; 
-    /// We could make it a unique pointer to some heap but there won't ever be that many components per entity.
+    /// [tdbe] Note on chunking memory layout, cache: The entity should not contain expandable data; std::vector<GameDataId::ID> components is allocated to a constant size. 
+    /// [tdbe] newb-friendly-note: you'll get linker errors if you declare but don't define template
+    /// functimons in the header file. (the compiler won't read the definition and won't know if/how to handle the
+    /// various types, (and of course won't explain this to you in hoo-man terms or any terms))
     struct GameEntity : GameDataId
     {
       public:
+        /*
         /// [tdbe] faster than dynamic casts but won't return objects that inherit from T.
-        /// [tdbe] newb-friendly-note: you'll get linker errors if you declare but don't define template
-        /// functimons in the header file. (the compiler won't read the definition and won't know if/how to handle the
-        /// various types, (and of course won't explain this to you in hoo-man terms or any terms))
-        template <typename T> std::vector<GameDataId::ID> GetComponentIDsByTypeIndex() const
+        template <typename T> std::vector<GameDataId::ID> GetComponentIDsByType() const
         {
             // static_assert(std::is_base_of<GameComponent, T>::value, 
             // must inherit from GameComponent");
@@ -34,13 +34,32 @@ namespace Game
             }
             return foundVec;
         };
+        */
+        
+        std::vector<GameDataId::ID> GetComponentIDsByTypeUID(uint64_t typeUID) const
+        {
+            std::vector<GameDataId::ID> foundVec = std::vector<GameDataId::ID>();
+            for (size_t i = 0; i < components.size(); i++)
+            {
+                if (components[i].IsCleared())
+                    continue;
+
+                if (components[i].typeUID == typeUID)
+                {
+                    foundVec.emplace_back(components[i]);
+                }
+            }
+            return foundVec;
+        };
+        
         std::vector<GameDataId::ID> GetAllComponentIDs() const;
         size_t CountValidComponents() const;
 
-        /// [tdbe] (first component but might have more (of same type))
+        /// [tdbe] (first component but there might be more (of the same type))
         template <typename T> T* GetComponentByTypeIndex() const
         {
-            std::vector<GameDataId::ID> ids = GetComponentIDsByTypeIndex<T>();
+            uint64_t typeUID = GameData::Instance().TypeUIDs.FromTypeIndex(std::type_index(typeid(T)));
+            std::vector<GameDataId::ID> ids = GetComponentIDsByTypeUID(typeUID);
             T* found = nullptr;
             for (size_t i = 0; i < ids.size(); i++)
             {
@@ -52,7 +71,8 @@ namespace Game
 
         template <typename T> std::vector<T*> GetComponentsByTypeIndex() const
         {
-            std::vector<GameDataId::ID> ids = GetComponentIDsByTypeIndex<T>();
+            uint64_t typeUID = GameData::Instance().TypeUIDs.FromTypeIndex(std::type_index(typeid(T)));
+            std::vector<GameDataId::ID> ids = GetComponentIDsByTypeUID(typeUID);
             std::vector<T*> foundVec = std::vector<T*>();
             for (size_t i = 0; i < ids.size(); i++)
             {
@@ -60,6 +80,13 @@ namespace Game
                 foundVec.emplace_back(comp);
             }
             return foundVec;
+        };
+        
+        template <typename T> std::vector<GameDataId::ID> GetComponentIDsByTypeIndex() const
+        {
+            uint64_t typeUID = GameData::Instance().TypeUIDs.FromTypeIndex(std::type_index(typeid(T)));
+            std::vector<GameDataId::ID> ids = GetComponentIDsByTypeUID(typeUID);
+            return ids;
         };
 
         /// [tdbe] NOTE: make sure you <see cref="ClearComponentId"/> of same type before adding a component! (we don't support multiple components of same type on the same entity (use a special non-chunked component buffer component for that))
