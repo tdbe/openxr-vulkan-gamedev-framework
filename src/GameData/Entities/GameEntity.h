@@ -90,10 +90,10 @@ namespace Game
         };
 
         /// [tdbe] NOTE: make sure you <see cref="ClearComponentId"/> of same type before adding a component! (we don't support multiple components of same type on the same entity (use a special non-chunked component buffer component for that))
-        /// [tdbe] NOTE: you create a component via its corresponding <see cref="GameDataPool"/>,
+        /// [tdbe] NOTE: you create or clear a component via its corresponding <see cref="TiledGameDataPool"/> or <see cref="TiledGameDataPoolsGroup"/> or <see cref="TiledGameDataPoolsTable"/>,
         /// here we just mark that component X is (also) attributed to game entity E.
         /// [tdbe] NOTE: The component needs to be requested from the same chunk as this entity (unless it's a shared component);
-        /// but the <see cref="TiledGameDataPools"/> should already take care of that.
+        /// but the <see cref="TiledGameDataPoolsTable"/> should already take care of that.
         void AddComponentId(GameDataId::ID component);
         /// [tdbe] Note: this does not destroy or affect the actual components,
         /// here we just mark that component X was disassociated from game entity E.
@@ -117,7 +117,7 @@ namespace Game
         /// [tdbe] if you want to check in reverse, check for == exact match etc.
         uint64_t GetArchetype() const;
         
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember you can add components.
         GameEntity(GameDataId::ID id = {});
         virtual ~GameEntity() {};

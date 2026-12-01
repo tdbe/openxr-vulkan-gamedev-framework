@@ -12,13 +12,14 @@ namespace Game
     /// <summary>
     /// [tdbe] This is a ECS "chunked" (split into tiles of equal <see cref="tileSize"/> count), 
     /// contiguous (but fragmentable (mark items as reusable)) heap array (vector) pool,
-    /// of entity or component style objects,
-    /// allocated once, with the <see cref="maxPossiblePoolSize"/>, and never resized.
+    /// of entity or component style objects.
+    /// The pool itself is thread-safe but a <see cref="EntityCommandBuffer"/> is recommended (especially for editing the elements themselves).
+    /// It's memory-allocated once, with the <see cref="maxPossiblePoolSize"/>, and never resized (elements reused).
     /// It has best™ average-case performance, cache-coherency, no deletions, no garbage, and great UX via detailed ID handles.
     /// Ted talk inside.
     /// </summary>
     /// <typeparam name="T"> "where T : derived from GameDataId" </typeparam>
-    template <typename T> struct GameDataPool
+    template <typename T> struct TiledGameDataPool
     {
         /*
         < [tdbe] <see cref="GameDataPool"/> Structure for entities/components/objects >
@@ -32,30 +33,16 @@ namespace Game
         (and track & reuse slots marked as empty)
 
             Structures, buffers, and access:
-            - Game Entity Objects hold the ID(s) of the components they own.
-            - Each Game Component Object holds the ID(s) to the owner(s).
+            - Game Entities hold the ID(s) (fixed size) of the components they own.
+            - Each Game Component Object holds the ID(s) to the owner(s) (fixed size).
             If something changes, these ids are updated or expired.
-            - The pool is Tiled (chunked, but fixed size (number of elements) tiles)
-                - this means you can send a chunk to a thread and it fits comfortably in cpu cache.
+            - The pool is Tiled (chunked, but with fixed size (number of elements) so it's "tiled" not "chunked")
+                - the purpose is you can send a chunk (tile) to a thread and it fits comfortably in cpu cache.
 
-            - Use one pool per type, and a group of pools is called a <see cref="GameWorld"/>.
+            - Use one <see cref="TiledGameDataPool"/> pool per type, and a assortment of (also other kinds of) pools is placed in a <see cref="GameWorld"/>.
             
-            Ideal strategy for many objects: each frame you go through everything ideally once, load into cache the chunks of
-        that you want to work on, then run your jobs (preferably pushing to a command buffer). You'd also probably want a list of heap arrays,
-        to store different kinds of game objects e.g. scenery, bullets etc.
-
-            - <see cref="GameDataPool"/> of component CTransform, CMaterial, CModel, CLight etc.
-            etc.
-            - <see cref="GameDataPool"/> of entities (Game Entity Objects)
-
-            Fetching:
-                - iterate entities array (in parallel) (via chunks (the chunk the entity is in also holds the components for that entity)):
-                    - do a "component query": each entity has a component archetype mask.
-                    - get the component id by type via the entity's components.
-                - iterate component array (in parallel) (via chunks) checking the owner(s).
-            Processing:
-                - since threading (jobs) are highly encouraged, you should from your jobs and queries, set up a queue of sync point / atomic operations (a "ECB"/"command buffer"), which you then run after the simulation step.
-
+            Ideal strategy for many objects: each frame you go through everything ideally once, load into cache the chunks that you want to work on, 
+            and run your jobs (preferably via having pushed to a command buffer).
         </ [tdbe] GameDataPool Structure for entities/components/objects >
         */
 
@@ -67,6 +54,7 @@ namespace Game
             NonCopyableVector& operator=(NonCopyableVector&& copy) = default;
             NonCopyableVector(NonCopyableVector&& rcOther) = default;
         };
+        
         /// [tdbe] std::vector<T*> contains both active and "deleted" (marked free) items, split into [tile][item] to fit in cache and be thread friendy.
         /// [tdbe] newb-friendly-note: the constructor of the pool needs to make sure the actual data the vectors are pointing to, is constructed sequentially or otherwise tries to guarantee a contiguous distribution per tile in the heap memory.
         std::vector<NonCopyableVector> items;
@@ -91,7 +79,7 @@ namespace Game
         /// guarantees there are no used tiles after it (but there may be unused tiles before it)
         uint32_t MaxUsedTile() const
         {
-            return std::ceil(maxUsedIndex / tileSize);
+            return (uint32_t)std::ceil(maxUsedIndex / tileSize);
         };
         uint32_t MaxSize() const
         {
@@ -252,8 +240,8 @@ namespace Game
                 delete this;
         };
 
-        GameDataPool(const uint16_t tileSize, const uint32_t maxPossiblePoolSize = 0, const int16_t worldIndex = 0, uint64_t const typeUID = 0)
-        : tileSize(tileSize), maxPossiblePoolSize(maxPossiblePoolSize), worldIndex(worldIndex), typeUID(typeUID)
+        TiledGameDataPool(const uint16_t tileSize, const uint32_t maxPossiblePoolSize, const int16_t worldIndex = 0, uint64_t const typeUID = 0u, uint16_t const typeVersion = 0u)
+        : tileSize(tileSize), maxPossiblePoolSize(maxPossiblePoolSize), worldIndex(worldIndex), typeUID(typeUID), typeVersion(typeVersion)
         {
             this->maxUsedIndex = 0;
             this->firstEmptyIndex = 0;
@@ -268,10 +256,10 @@ namespace Game
             for (uint32_t tileIdx = 0; tileIdx < tileCount; tileIdx++)
             {
                 items[tileIdx].resize(tileSize, nullptr);
-                
+                T* block = new T[tileSize];
                 for (uint32_t i = 0; i < tileSize; i++)
                 {
-                    items[tileIdx][i] = new T();
+                    items[tileIdx][i] = block[i];
                     GameDataId* gid = static_cast<GameDataId*>(items[tileIdx][i]);
                     gid->id.worldIndex = worldIndex;
                     gid->id.typeUID = typeUID;
@@ -288,7 +276,7 @@ namespace Game
         };
 
         /// [tdbe] Actually dispose of the allocated data
-        ~GameDataPool()
+        ~TiledGameDataPool()
         {
             #ifdef DEBUG_VERBOSE
             util::DebugLog("[~GameDataPool][Destructing<" + topTypeStr + ">] and all its heap items.");
@@ -310,13 +298,13 @@ namespace Game
         };
         
         /// [tdbe] Don't copy this / pass by value.
-        GameDataPool(GameDataPool const& copy) = delete;
+        TiledGameDataPool(TiledGameDataPool const& copy) = delete;
         /// [tdbe] Don't copy this / pass by value.
-        GameDataPool& operator=(GameDataPool const& copy) = delete;
+        TiledGameDataPool& operator=(TiledGameDataPool const& copy) = delete;
         /// [tdbe] Don't copy this / pass by value.
-        GameDataPool& operator=(GameDataPool&& copy) = delete;
+        TiledGameDataPool& operator=(TiledGameDataPool&& copy) = delete;
         /// [tdbe] Don't move this.
-        GameDataPool(GameDataPool&& rcOther) = delete;
+        TiledGameDataPool(TiledGameDataPool&& rcOther) = delete;
 
       // ----------------------------------------------------
       private:

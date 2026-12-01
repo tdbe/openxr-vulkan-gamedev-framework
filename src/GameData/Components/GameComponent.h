@@ -26,7 +26,7 @@ namespace Game
         /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override;
 
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember to add it to some <see cref="GameEntity"/> or <see cref="GameEntityObject"/>.
         GameComponent(GameDataId::ID id = {}, GameDataId::ID owner = {});
         virtual ~GameComponent();

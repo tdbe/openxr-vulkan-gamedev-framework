@@ -1,4 +1,11 @@
-What a typical run log looks like, with `DEBUG` and `DEBUG_VERBOSE` turned on. Game world load, setup, updates & render loops, unload and exit.
+What a typical run log looks like, with `DEBUG` and `DEBUG_VERBOSE` turned on. Game world load, setup, updates & render loops, unload and exit. There's compiler directives: `DEBUG`, `DEBUG_VERBOSE`, `DEBUG_THREADS`, `DEBUG_RELEASE`.
+
+NOTEL For better debugging & inspection, you can use:
+- Windows Performance Recorder (WPR) + Windows Performance Analyzer (WPA)
+- or Perfview.
+- And for deeper inspection, Intel VTune Profiler (x86, also works on AMD, and linux) which also records cache misses and other analysis inside bottlenecks.
+- Unfortunately, as CPU/memory profilers 'from the outside', these don't have as much convenient feedback or direct integration, as Renderdoc or Unity Jobs Profiler.
+
 ```
 [Game][Main][Starting]		~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

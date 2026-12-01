@@ -101,10 +101,14 @@ set(SRC
 
 	GameData/PlayerObject.h
 
-	GameData/GameDataPool.h
-	GameData/GameDataPool.cpp
-	GameData/TiledGameDataPools.h
-	GameData/TiledGameDataPools.cpp
+	GameData/TiledGameDataPool.h
+	GameData/TiledGameDataPool.cpp
+	GameData/TiledGameDataPoolsGroup.h
+	GameData/TiledGameDataPoolsGroup.cpp
+	GameData/TiledGameDataPoolsTable.h
+	GameData/TiledGameDataPoolsTable.cpp
+	
+	GameData/EntityCommandBuffer.h
 	
 	GameData/MeshData.cpp
 	GameData/MeshData.h

@@ -5,7 +5,7 @@
 using namespace Game;
 
 /// [tdbe] You shouldn't call this constructor directly, instead Add (emplace (or reuse)) with the <see
-/// cref="GameDataPool"/>. And depending on type of Component, you probably should do it via the creation of a new <see
+/// cref="TiledGameDataPool"/>. And depending on type of Component, you probably should do it via the creation of a new <see
 /// cref="GameEntityObject"/>.
 GameComponent::GameComponent(GameDataId::ID id, GameDataId::ID owner) : GameDataId(id)
 {
@@ -36,7 +36,7 @@ void GameComponent::AddOwnerId(GameDataId::ID owner)
     if (owner.IsCleared())
         std::throw_with_nested(std::exception(
             ("[GameComponent][AddOwnerId]\t You're trying to add an owner which is invalid (cleared): \"{" +
-             owner.PrintGlobalUID() + "}\" to Game Component: \"{" + id.PrintGlobalUID() + "}\".")
+             owner.PrintGlobalUidToString() + "}\" to Game Component: \"{" + id.PrintGlobalUidToString() + "}\".")
                 .c_str()));
 
     size_t firstEmpty;
@@ -96,13 +96,13 @@ void GameComponent::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStora
 void GameComponent::ClearItemDependencies()
 {
     #ifdef DEBUG_VERBOSE
-    util::DebugLog("[GameComponent][ClearItem]\t " + id.PrintGlobalUID());
+    util::DebugLog("[GameComponent][ClearItem]\t " + id.PrintGlobalUidToString());
     #endif
 
     if (id.IsCleared())
     {
         util::DebugError("[GameComponent][ClearItem]\t There's a mistake: you're trying to clear id \"" +
-                         id.PrintGlobalUID() + "\", which is already empty!");
+                         id.PrintGlobalUidToString() + "\", which is already empty!");
     }
 
     // [tdbe] we need to clear (some of) the owners of this <see cref="GameComponent"/>, and their references to us

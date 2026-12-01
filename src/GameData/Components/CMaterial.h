@@ -7,7 +7,7 @@ namespace Game
 {
     /// [tdbe] Shared Component. Default CMaterial struct. Can either treat as "uber material" data, or can make multiple versions of this.
     /// When you create different "copies" of the same material (e.g. same shader & blending but different uniform properties (color etc)), 
-    /// please create them together (next to each other in the <see cref="GameDataPool<CMaterial>"/>) so that the renderer can batch them (update them on the gpu without switching pipelines).
+    /// please create them together (next to each other in the <see cref="TiledGameDataPool<CMaterial>"/>) so that the renderer can batch them (update them on the gpu without switching pipelines).
     /// You can take advantage of tiles/chunks in the pool to group them.
     /// If you add a new material at runtime, you must use an already existing pipeline.
     /// (to batch materials with out of order pipelines we'd need to create a buffer per pipeline or run a query to sort per pipeline)
@@ -63,7 +63,7 @@ namespace Game
         {
             #ifdef DEBUG_VERBOSE
             if(!unsafe)
-                util::DebugLog("[Component][CMaterial]\t clearing this item: " + this->id.PrintGlobalUID());
+                util::DebugLog("[Component][CMaterial]\t clearing this item: " + this->id.PrintGlobalUidToString());
             #endif
             GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
             dynamicUniformData = {};
@@ -80,7 +80,7 @@ namespace Game
         /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
         std::string GetName() const;
 
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember to add it to some <see cref="GameEntity"/> or <see cref="GameEntityObject"/>.
         CMaterial(GameDataId::ID id = {}, GameDataId::ID owner = {}) : GameComponent(id, owner)
         {

@@ -72,8 +72,8 @@ namespace Game
             tf::Subflow& subflow,
             size_t chunkIndex,
             // [tdbe] the actual explicit unabiguous type (depending on the target pool) looks like this: 
-            // const typename TiledGameDataPools<GameEntityObject, Transform, CParent, CChildren, CBounds>
-            //      ::SubpoolTiledVector<GameEntityObject>& entitySubpool
+            // const typename TiledGameDataPoolsTable<GameEntityObject, Transform, CParent, CChildren, CBounds>
+            //      ::TiledGameDataSubpool<GameEntityObject>& entitySubpool
             const SubpoolT& entitySubpool, 
             const GameEntityObject* parentEntityWeSeek)
         {
@@ -127,8 +127,8 @@ namespace Game
             tf::Subflow& subflow,
             size_t chunkIndex,
             // [tdbe] the actual explicit unabiguous type (depending on the target pool) looks like this: 
-            // const typename TiledGameDataPools<GameEntityObject, Transform, CParent, CChildren, CBounds>
-            //      ::SubpoolTiledVector<GameEntityObject>& entitySubpool
+            // const typename TiledGameDataPoolsTable<GameEntityObject, Transform, CParent, CChildren, CBounds>
+            //      ::TiledGameDataSubpool<GameEntityObject>& entitySubpool
             const SubpoolT& entitySubpool)
         {
             // [tdbe] run tasks to find and process all root entities

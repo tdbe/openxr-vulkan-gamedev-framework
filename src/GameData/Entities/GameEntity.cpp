@@ -12,20 +12,18 @@ GameEntity::GameEntity(GameDataId::ID id) : GameDataId(id)
 
 void GameEntity::AddComponentId(GameDataId::ID component)
 {
+    /* [tdbe] Actually, let's allow it.
     if(id.worldIndex != component.worldIndex){
         std::throw_with_nested(std::exception(("[GameEntity][AddComponentId]\t You're trying to add a component from a world different than the entity's world: \"{" +
-                            component.PrintGlobalUID() + "}\" to Game Entity: \"{" + id.PrintGlobalUID() + "}\".").c_str()));
-    }
-    
+                            component.PrintGlobalUidToString() + "}\" to Game Entity: \"{" + id.PrintGlobalUidToString() + "}\".").c_str()));
+    }*/
     if(id.chunkIndex != component.chunkIndex){
         std::throw_with_nested(std::exception(("[GameEntity][AddComponentId]\t You're trying to add a component from a chunk index that is different than the entity's chunk index: \"{" +
-                            component.PrintGlobalUID() + "}\" to Game Entity: \"{" + id.PrintGlobalUID() + "}\".").c_str()));
+                            component.PrintGlobalUidToString() + "}\" to Game Entity: \"{" + id.PrintGlobalUidToString() + "}\".").c_str()));
     }
-    
     if (component.IsCleared())
         std::throw_with_nested(std::exception(("[GameEntity][AddComponentId]\t You're trying to add a component which is invalid (cleared): \"{" +
-                            component.PrintGlobalUID() + "}\" to Game Entity: \"{" + id.PrintGlobalUID() + "}\".").c_str()));
-
+                            component.PrintGlobalUidToString() + "}\" to Game Entity: \"{" + id.PrintGlobalUidToString() + "}\".").c_str()));
     size_t firstEmpty;
     bool foundEmpty = false;
     for (size_t i = 0u; i < components.size(); i++)
@@ -43,12 +41,10 @@ void GameEntity::AddComponentId(GameDataId::ID component)
         if (components[i].Equals(component))
             return;
     }
-
     if (foundEmpty)
         components[firstEmpty] = component;
     else
         components.emplace_back(component);
-        
     AddToArchetype(component.typeUID);
 }
 
@@ -114,12 +110,12 @@ size_t GameEntity::CountValidComponents() const
 void GameEntity::ClearItemDependencies()
 {
     #ifdef DEBUG_VERBOSE
-    util::DebugLog("[GameEntity][ClearItem]\t " + id.PrintGlobalUID());
+    util::DebugLog("[GameEntity][ClearItem]\t " + id.PrintGlobalUidToString());
     #endif
     if (id.IsCleared())
     {
-        util::DebugError("[GameDataPool][ClearItem]\t There's a mistake: you're trying to clear id \"" +
-                         id.PrintGlobalUID() +"\", which is already empty!");
+        util::DebugError("[TiledGameDataPool][ClearItem]\t There's a mistake: you're trying to clear id \"" +
+                         id.PrintGlobalUidToString() +"\", which is already empty!");
     }
 
     // [tdbe] we need to clear (some of) the components of this <see cref="GameEntity"/>, and their references to us

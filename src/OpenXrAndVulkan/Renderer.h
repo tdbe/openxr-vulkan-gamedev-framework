@@ -4,7 +4,7 @@
 #include <vector>
 #include <string>
 #include "Pipeline.h"
-#include "../GameData/GameDataPool.h"
+#include "../GameData/TiledGameDataPool.h"
 
 // [tdbe] newb-friendly-note: predeclaring here so we can use pointers here and avoid circular dependency, we reference the real headers inside the .cpp
 namespace Game
@@ -47,8 +47,8 @@ public:
     static constexpr  float FROSTBITE_MIN_ROUGHNESS = 0.045f; // [tdbe] reduce specular aliasing, also avoid invisible specular highlights
     /// [tdbe] we need a circular buffer of descriptorset data, to cover more than 1 frame in flight,
     /// so the gpu can read one while the cpu is writing another.
-    /// The aim should always be to set up gpu bufferas once, with the max number of items you'll use in this game
-    /// world, the same idea as with the <see cref="GameDataPool"/>. (It doesn't cost gpu power to just have it there.)
+    /// The aim should always be to set up gpu buffers once, with the max number of items you'll use in this game
+    /// world, the same idea as with the <see cref="TiledGameDataPool"/>. (It doesn't cost gpu power to just have it there.)
     void SetUpRenderProcesses(const Game::MeshData* meshData,
                               const Game::GameData& gameData);
     /// [tdbe] Render. (The ideal is indirect rendering, and)

@@ -96,7 +96,7 @@ bool MeshData::LoadModel(const std::string& filename,
 /// 2). We'd need a better data streaming strategy than arbitrary recreation of the whole buffer.
 bool Game::MeshData::UnLoadModelMesh(const CModel* model)
 {
-    util::DebugLog("[MeshData][Model]\t ! completely deleting this model's mesh data !: " + model->id.PrintGlobalUID());
+    util::DebugLog("[MeshData][Model]\t ! completely deleting this model's mesh data !: " + model->id.PrintGlobalUidToString());
 
     allLoadedGameVertices.erase(allLoadedGameVertices.begin() + model->firstIndex,
                                 allLoadedGameVertices.begin() + model->firstIndex + model->indexCount);

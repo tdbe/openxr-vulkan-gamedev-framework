@@ -17,35 +17,52 @@ namespace Game
 
 
     /// <summary>
-    /// [tdbe] This is the pool holding all possible component "archetypes" (slot wise) for game world entities. The pool is tiled but the archetype is not enforced (see Notes below for strategy).
-    /// It's basically the same as <see cref="GameDataPool"/> but with more than 1 type templates, and each type is chunked/tiled, and we have cross-pool functionality.
+    /// [tdbe] This "table" is a nuple (aka tuple) of contiguous heap pools used for holding all possible component "archetypes" (slot wise) for game world entities.
+    /// The pool itself is thread-safe but a <see cref="EntityCommandBuffer"/> is recommended (especially for editing the elements themselves).
+    /// E.g. std::tuple<
+    ///         Type_1(chunks(items)), 
+    ///         Type_2(chunks(items)),
+    ///         Type_3(chunks(items))
+    ///      >  But we allocate Type_1 chunk_1 next to Type_2 chunk_1 etc. then allocate Type_1 chunk_2 next to Type_2 chunk_2 etc.
+    /// TiledGameDataPoolsTable is tiled but the archetype is not enforced per tile (see Notes below for strategy).
+    /// It's the same as <see cref="TiledGameDataPool"/> but with more than 1 type templates (hence the nuple), with additional cross-pool functionality.
     ///
     /// NOTE: 1: the ECS meta here would be to generate different structures with different amount of component templates based on needed archetypes.
-    /// Here we don't do any accounting work or generation. We simply allocate a pool of Free elements across all possible component and attribute types and use or not use these slots for whichever combo / archetype we want throughout the pool's lifetime.
-    /// NOTE: 2: Each entity (in this pool) maintains its own archetype mask and connects to its components and attributes which are in the same tile/chunk as the entity.
-    /// NOTE: 3: The pool itself doesn't enforce a single archetype for each entity inside it, or inside any of its tiles/chunks (too much accounting work for not much gain).
-    /// A <see cref="TiledGameDataPools"/> is performant and cache coherent enough even when partially/randomly allocated with components (we're making games not benchmarks).
+    /// But we don't do any accounting work or generation. We simply allocate a pool of Free elements across all possible component and attribute types and use or not use these slots for whichever combo / archetype we want throughout the pool's lifetime.
+    /// NOTE: 2: Each entity maintains its own archetype mask and connects to its components and attributes which are in "the same tile/chunk" as the entity.
+    /// NOTE: 3: The <see cref="TiledGameDataPoolsTable"/> itself doesn't enforce a specific archetype for entities inside it, or the archetype of entities inside any of its tiles/chunks (too much accounting work for not much gain).
+    /// It is performant and cache coherent enough even when partially/randomly allocated with components (we're making games not benchmarks).
     /// There is a small max number of components possible (e.g. 64), and, when tiled/chunked, these data structures are small enough to all fit in cpu cache.
-    /// Plus we have multiple <see cref="GameWorld"/>'s (pools) to sort special things like e.g. bullets.
+    /// Plus we have multiple <see cref="GameWorld"/>'s (each with a whole <see cref="TiledGameDataPoolsTable"/>) to group special things like e.g. bullets.
     ///
-    /// [tdbe] [TiledGameDataPools] This is a ECS "chunked" (split into tiles of equal <see cref="tileSize"/> count), 
-    /// contiguous (but fragmentable (mark items as reusable)) heap array (vector) pool,
+    /// [tdbe] Each pool is a ECS "chunked" (split into tiles of equal <see cref="tileSize"/> count), 
+    /// contiguous (but fragmentable (mark items as reusable)) heap array (vector),
     /// of entity or component style objects,
-    /// allocated once, with the <see cref="maxPossiblePoolSize"/>, and never resized.
+    /// memory-allocated once, with the <see cref="maxPossiblePoolSize"/>, and never resized (elements reused).
     /// It has best™ average-case performance, cache-coherency, no deletions, no garbage, and great UX via detailed ID handles.
     /// 
     /// [tdbe] NOTE: the template Types must define all possible future Components (and Attributes) used in it (we don't do code generation / just in time / any time redistribution of pools based on you adding or removing components later). 
-    /// "Entity doesn't have component x" means that component slot is a free version, or the whole component subvector is null.
+    /// "Entity doesn't have component x" means that component slot is a free version, or the whole component subvector is somehow null.
     /// </summary>
     ///
-    /// Not for Shared Components (e.g. materials and meshes), or Sparse Components (e.g Lights).
-    /// For regular unique components and attributes e.g.:
+    /// NOT FOR: Shared Components (e.g. materials and meshes), or Sparse Components (e.g Lights).
+    /// FOR: Regular unique components and attributes e.g.:
     ///     transform, parent, children, bounds, physicsbody, physicscolider, etc.
     /// <typeparam name="TypeX"> "where TypeX : derived from GameDataId" </typeparam>
+    ///
+    ///Fetching:
+    ///        - iterate entities array (sequentially or via a thread per chunk (the chunk the entity is in also holds the components for that entity)):
+    ///            - a "component query": each entity has a component archetype mask.
+    ///            - get the component id by type via the entity's components.
+    ///        - iterate component array (in parallel) (via chunks) checking the owner(s).
+    ///Processing:
+    ///        - since threading (jobs) are highly encouraged, you should from your system jobs and queries, use the ECB (entity command buffer) 
+    ///        to push to a set of sync points, which run in thread safe ways after the simulation stage.
+    ///
     // [tdbe] newb-friendly-note: remember variadic arguments myFunc(Args... args)? It works for variadic types as well.
-    template <typename... Types> struct TiledGameDataPools
+    template <typename... Types> struct TiledGameDataPoolsTable
     {
-        /* This is the readme from the GameDataPool:
+        /* This is the readme from the <see cref="TiledGameDataPool"/>:
         < [tdbe] <see cref="GameDataPool"/> Structure for entities/components/objects >
 
             The Game Object/Entity Memory Management:
@@ -57,30 +74,16 @@ namespace Game
         (and track & reuse slots marked as empty)
 
             Structures, buffers, and access:
-            - Game Entity Objects hold the ID(s) of the components they own.
-            - Each Game Component Object holds the ID(s) to the owner(s).
+            - Game Entities hold the ID(s) (fixed size) of the components they own.
+            - Each Game Component Object holds the ID(s) to the owner(s) (fixed size).
             If something changes, these ids are updated or expired.
-            - The pool is Tiled (chunked, but fixed size (number of elements) tiles)
-                - this means you can send a chunk to a thread and it fits comfortably in cpu cache.
+            - The pool is Tiled (chunked, but with fixed size (number of elements) so it's "tiled" not "chunked")
+                - the purpose is you can send a chunk (tile) to a thread and it fits comfortably in cpu cache.
 
-            - Use one pool per type, and a group of pools is called a <see cref="GameWorld"/>.
+            - Use one <see cref="TiledGameDataPool"/> pool per type, and a assortment of (also other kinds of) pools is placed in a <see cref="GameWorld"/>.
             
-            Ideal strategy for many objects: each frame you go through everything ideally once, load into cache the chunks of
-        that you want to work on, then run your jobs (preferably pushing to a command buffer). You'd also probably want a list of heap arrays,
-        to store different kinds of game objects e.g. scenery, bullets etc.
-
-            - <see cref="GameDataPool"/> of component CTransform, CMaterial, CModel, CLight etc.
-            etc.
-            - <see cref="GameDataPool"/> of entities (Game Entity Objects)
-
-            Fetching:
-                - iterate entities array (in parallel) (via chunks (the chunk the entity is in also holds the components for that entity)):
-                    - do a "component query": each entity has a component archetype mask.
-                    - get the component id by type via the entity's components.
-                - iterate component array (in parallel) (via chunks) checking the owner(s).
-            Processing:
-                - since threading (jobs) are highly encouraged, you should from your jobs and queries, set up a queue of sync point / atomic operations (a "ECB"/"command buffer"), which you then run after the simulation step.
-
+            Ideal strategy for many objects: each frame you go through everything ideally once, load into cache the chunks that you want to work on, 
+            and run your jobs (preferably via having pushed to a command buffer).
         </ [tdbe] GameDataPool Structure for entities/components/objects >
         */
         
@@ -92,7 +95,7 @@ namespace Game
             FREE
         };
         
-        template <typename SVT> struct SubpoolTiledVector
+        template <typename SVT> struct TiledGameDataSubpool
         {
             struct NonCopyableVector : public std::vector<SVT*>
             {
@@ -118,17 +121,17 @@ namespace Game
             
             /// [tdbe] Global number of items which are valid (in use) (are not free/cleared) (including all tiles).
             /// NOTE: the pool can be fragmented, so use <see cref="Size()"/> to get the iteratable "count".
-            uint32_t ValidSize() const { return this->validSize; };
+            uint32_t ValidSize() const { return validSize; };
             
             /// [tdbe] Number of items which are free/cleared (are not in use).
             uint32_t FreeSize() const
             {
-                return this->maxPossiblePoolSize - this->validSize;
+                return maxPossiblePoolSize - validSize;
             };
             /// [tdbe] Flattened size for iteration. It's actually the <see cref="maxUsedIndex"/> + 1.
             uint32_t Size() const
             {
-                return this->maxUsedIndex + 1;
+                return maxUsedIndex + 1;
             };
             /// [tdbe] based on the <see cref="maxUsedIndex"/> and <See cref="tileSize"/>
             /// guarantees there are no used tiles after it (but there may be unused tiles before it)
@@ -138,7 +141,7 @@ namespace Game
             };
             uint32_t MaxSize() const
             {
-                return this->maxPossiblePoolSize;
+                return maxPossiblePoolSize;
             };
             
             /// [tdbe] Returns an item if it exists and it's valid, else a nullptr.
@@ -150,7 +153,7 @@ namespace Game
             {
                 if (IsIdValidItem(id))
                 {
-                    return this->items[id.chunkIndex][id.indexInChunk];
+                    return items[id.chunkIndex][id.indexInChunk];
                 }
                 else
                 {
@@ -298,25 +301,25 @@ namespace Game
                     util::ToString(maxPossiblePoolSize)+", tileSize: "+util::ToString(tileSize)+", typeUID: "+util::ToString(typeUID)+", topTypeStr: "+this->topTypeStr+", worldIndex: "+util::ToString(worldIndex));
             };
             
-            SubpoolTiledVector()
+            TiledGameDataSubpool()
             {
-                util::DebugLog("[TiledGameDataPools][SubpoolTiledVector] Default Constructed.");
+                util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool] Default Constructed.");
             };
 
-            ~SubpoolTiledVector()
+            ~TiledGameDataSubpool()
             {
-                util::DebugLog("[TiledGameDataPools][~SubpoolTiledVector][Destructed<" + this->topTypeStr + ">] and all its heap items.\n");
+                util::DebugLog("[TiledGameDataPoolsTable][~TiledGameDataSubpool][Destructed<" + topTypeStr + ">] and all its heap items.\n");
             };
             
             
             /// [tdbe] Don't copy this / pass by value.
-            SubpoolTiledVector(SubpoolTiledVector const& copy) = delete;
+            TiledGameDataSubpool(TiledGameDataSubpool const& copy) = delete;
             /// [tdbe] Don't copy this / pass by value.
-            SubpoolTiledVector& operator=(SubpoolTiledVector const& copy) = delete;
+            TiledGameDataSubpool& operator=(TiledGameDataSubpool const& copy) = delete;
             /// [tdbe] Don't copy this / pass by value.
-            SubpoolTiledVector& operator=(SubpoolTiledVector&& copy) = delete;
+            TiledGameDataSubpool& operator=(TiledGameDataSubpool&& copy) = delete;
             /// [tdbe] Don't move this.
-            SubpoolTiledVector(SubpoolTiledVector&& rcOther) = delete;
+            TiledGameDataSubpool(TiledGameDataSubpool&& rcOther) = delete;
             
           // ----------------------------------------------------
           private:
@@ -486,10 +489,10 @@ namespace Game
             }, items);
         };
         
-        /// [tdbe] See <see cref="items"/>. A subpool is the chunks of entities or of components.
-        template <typename T> SubpoolTiledVector<T>& GetSubpoolByType()
+        /// [tdbe] See <see cref="subpools"/>. A subpool is the chunks of entities or of components.
+        template <typename T> TiledGameDataSubpool<T>& GetSubpoolByType()
         {
-            return std::get<SubpoolTiledVector<T>>(items);
+            return std::get<TiledGameDataSubpool<T>>(subpools);
         };
         
         /// [tdbe] note: this checks for exact match only, not is_base_of_v etc.
@@ -508,6 +511,11 @@ namespace Game
             return tileSize;
         };
         
+        int16_t GetWorldIndex() const
+        {
+            return worldIndex;  
+        };
+        
         /// [tdbe] All tiles are the same size. It's items[0].size().
         uint32_t NumTiles() const
         {
@@ -522,12 +530,13 @@ namespace Game
             });
         };
         
-        TiledGameDataPools(std::vector<uint64_t> typeUIDs, const uint16_t tileSize, const uint32_t maxPossiblePoolSize = 0, const int16_t worldIndex = 0)
-        : tileSize(tileSize), worldIndex(worldIndex)
+        TiledGameDataPoolsTable(std::vector<uint64_t> typeUIDs, const uint16_t tileSize, const uint32_t maxPossiblePoolSize, 
+                                const int16_t worldIndex = 0, const uint16_t typeVersion = 0u)
+        : tileSize(tileSize), worldIndex(worldIndex), typeVersion(typeVersion)
         {
             std::size_t numTypes = sizeof...(Types);
-            util::DebugLog("\n[TiledGameDataPools]\t----------------------------------------------------");
-            util::DebugLog("[TiledGameDataPools]\t Constructing an Archetyped Pool - it's a variadic archetype of "+ util::ToString(numTypes) +" subpools.");
+            util::DebugLog("\n[TiledGameDataPoolsTable]\t----------------------------------------------------");
+            util::DebugLog("[TiledGameDataPoolsTable]\t Constructing an Archetyped Pool - it's a variadic archetype of "+ util::ToString(numTypes) +" subpools.");
             
             tileCount = (uint32_t)((double)maxPossiblePoolSize / (double)tileSize);
             if(tileCount == 0u)
@@ -550,8 +559,7 @@ namespace Game
             util::DebugLog("\n[TiledGameDataPools]\t----------------------------------------------------\n");
         };
 
-        /// [tdbe] Actually dispose of the allocated data
-        ~TiledGameDataPools()
+        ~TiledGameDataPoolsTable()
         {
             #ifdef DEBUG_VERBOSE
             util::DebugLog("[~TiledGameDataPools][Destructing Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + "] and all its subpools and heap items.");
@@ -572,31 +580,31 @@ namespace Game
             });
             archetypeMask = 0ULL;
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[~TiledGameDataPools][Destructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + "] and all its subpools and heap items.\n");
+            util::DebugLog("[~TiledGameDataPoolsTable][Destructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + "] and all its subpools and heap items.\n");
             #endif
         };
 
-        TiledGameDataPools(TiledGameDataPools const& copy)
+        TiledGameDataPoolsTable(TiledGameDataPoolsTable const& copy)
         {
-            util::DebugError("\n[TiledGameDataPools] NotImplementedException. Don't copy this / pass by value.");
+            util::DebugError("\n[TiledGameDataPoolsTable] NotImplementedException. Don't copy this / pass by value.");
         };
-        TiledGameDataPools& operator=(TiledGameDataPools const& copy) 
+        TiledGameDataPoolsTable& operator=(TiledGameDataPoolsTable const& copy) 
         {
-            util::DebugError("\n[TiledGameDataPools] NotImplementedException. Don't copy this / pass by value.");
+            util::DebugError("\n[TiledGameDataPoolsTable] NotImplementedException. Don't copy this / pass by value.");
             return *this;
         };
 
-        TiledGameDataPools(TiledGameDataPools&& rcOther)
+        TiledGameDataPoolsTable(TiledGameDataPoolsTable&& rcOther)
         {
-            util::DebugError("\n[TiledGameDataPools] NotImplementedException. Don't move this.");
+            util::DebugError("\n[TiledGameDataPoolsTable] NotImplementedException. Don't move this.");
         };
         
         private:
-            /// [tdbe] std::vector<T*> contains both active and "deleted" (marked free) items
-            /// [tdbe] std::vector<std::vector<T*>> tiles / "chunks" (we split into [tile][item] to fit in cache and be thread friendy).
-            /// [tdbe] std::tuple<std::vector<std::vector<T*>>> subpools of tiles of items, e.g. items{T1(chunks(items)), T2(chunks(items))}.
-            // [tdbe] newb-friendly-note: the constructor of the pool needs to make sure the actual data the vectors are pointing to, is constructed sequentially or otherwise tries to guarantee a contiguous distribution per tile in the heap memory (and also sequentially cross sub-pool chunk wise (T1 chunk1 next to T2 chunk1 etc. then T1 chunk2 and T2 chunk2 etc.)).
-            std::tuple<SubpoolTiledVector<Types>...> items;// std::tuple<std::vector<std::vector<Types*>>...> items;
+            /// [tdbe] 1. std::vector<T*> contains both active and "deleted" (marked free) items
+            /// [tdbe] 2. std::vector<std::vector<T*>> tiles / "chunks" (we split into [tile][item] to fit in cache and be thread friendy).
+            /// [tdbe] 3. std::tuple<std::vector<std::vector<T*>>> subpools of tiles of items, e.g. <Type1(chunks(items)), Type2(chunks(items))>. But: allocate Type1 chunk1 next to Type2 chunk1 etc. then Type1 chunk2 and Type2 chunk2 etc.
+            // [tdbe] newb-friendly-note: the constructor of the pool needs to make sure the actual data the vectors are pointing to, is constructed sequentially or otherwise tries to guarantee a contiguous distribution per tile in the heap memory (and also sequentially cross sub-pool chunk wise (Type1 chunk1 next to Type2 chunk1 etc. then Type1 chunk2 and Type2 chunk2 etc.)).
+            std::tuple<TiledGameDataSubpool<Types>...> subpools;// std::tuple<std::vector<std::vector<Types*>>...> subpools;
     
             /// [tdbe] 1 means no split. Splits the subpools into "chunks" of fixed element count size.
             uint32_t tileSize = 1u;// 128 is a good average case number to flexibly fit in cache with any contents and amongst everything else.
@@ -623,9 +631,10 @@ namespace Game
                 auto& subpool = std::get<I>(items);// [tdbe] get the I-th subpool<T*>. I needs to be a compile time constant.
                 
                 subpool.items[tileIdx].resize(tileSize, nullptr);
+		T* block = new T[tileSize];
                 for (uint32_t i = 0; i < tileSize; i++)
                 {
-                    subpool.items[tileIdx][i] = new T();
+                    subpool.items[tileIdx][i] = block[i];
                     GameDataId* gid = static_cast<GameDataId*>(subpool.items[tileIdx][i]);
                     gid->id.worldIndex = worldIndex;
                     gid->id.typeUID = subpool.GetTypeUID();
@@ -636,7 +645,7 @@ namespace Game
                 }
                 
                 archetypeMask |= subpool.GetTypeUID();
-                util::DebugLog("\n[TiledGameDataPools][Constructed a SubpoolTiledVector<" + subpool.GetTopTypeStr() + ">] T: "+ typeid(T).name() + 
+                util::DebugLog("\n[TiledGameDataPoolsTable][Constructed a TiledGameDataSubpool<" + subpool.GetTopTypeStr() + ">] T: "+ typeid(T).name() + 
                                 ", maxPossiblePoolSize: " + util::ToString(subpool.GetMaxPossiblePoolSize()) + 
                                 ", world: " + util::ToString(subpool.GetWorldIndex()) + 
                                 ", typeUID: " + util::ToString(subpool.GetTypeUID()) + "_" + subpool.GetTopTypeStr() +

@@ -60,7 +60,7 @@ namespace Game
             if(!HasChild(childId))
                 return;
             #ifdef DEBUG_VERBOSE
-                util::DebugLog("[CChildren]\t clearing this child: " + childId.PrintGlobalUID() + " because the paren't");
+                util::DebugLog("[CChildren]\t clearing this child: " + childId.PrintGlobalUidToString() + " because the paren't");
             #endif
             if(ripple)
                 RemoveOwnerFromParentOfChild(childId);
@@ -81,13 +81,13 @@ namespace Game
         {
             #ifdef DEBUG_VERBOSE
             if(!unsafe)
-                util::DebugLog("[Component][Parent]\t clearing this item: " + this->id.PrintGlobalUID());
+                util::DebugLog("[Component][Parent]\t clearing this item: " + this->id.PrintGlobalUidToString());
             #endif
             ClearChildren(!unsafe);
             GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
         };
         
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         CChildren(GameDataId::ID id = {}, GameDataId::ID owner = {});
         ~CChildren();
             

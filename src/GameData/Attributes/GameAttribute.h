@@ -25,12 +25,12 @@ namespace Game
 		{
 			#ifdef DEBUG_VERBOSE
 			if(!unsafe)
-				util::DebugLog("[Attribute]\t clearing this item: " + this->id.PrintGlobalUID());
+				util::DebugLog("[Attribute]\t clearing this item: " + this->id.PrintGlobalUidToString());
 			#endif
 			GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
 		};
 
-		/// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+		/// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
 		GameAttribute(GameDataId::ID id = {}, GameDataId::ID owner = {})
 		{
 		};

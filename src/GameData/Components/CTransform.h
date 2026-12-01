@@ -140,7 +140,7 @@ namespace Game
         {
             #ifdef DEBUG_VERBOSE
             if(!unsafe)
-                util::DebugLog("[Component][CTransform]\t clearing this item: " + this->id.PrintGlobalUID());
+                util::DebugLog("[Component][CTransform]\t clearing this item: " + this->id.PrintGlobalUidToString());
             #endif
             GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
             cachedParentWorldPose = util::makeIdentity();
@@ -148,7 +148,7 @@ namespace Game
             localPose = util::makeIdentity();
         };
 
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember to add it to some <see cref="GameEntity"/> or <see cref="GameEntityObject"/>.
         CTransform(GameDataId::ID id = {}, GameDataId::ID owner = {}) : GameComponent(id, owner)
         {

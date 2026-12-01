@@ -145,7 +145,7 @@ In any case, thanks to open-source (as opposed to commercial / AAA) you can now 
 
 * The chunky Tiles are kept in `TiledGameDataPools` in `GameWorld`s (e.g. main world, enemies world, bullets, vfx etc.). Each world has many Tiles each with e.g. 128 elements.
 
-* Enities and components are based on `GameDataId` (serving as a weak reference): `[worldIndex][typeUID][tileIndex][index][version]` and a cached `[typeIndex]` of the top level T for convenience.
+* Enities and components are based on `GameDataId` (serving as a ECS weak reference): `[worldIndex][poolIndex][typeUID][tileIndex][index][version]`.
 
 * Entity Parenting support with automatic (or manual) management, and a builtin Transform Propagation System.
 
@@ -183,6 +183,7 @@ In any case, thanks to open-source (as opposed to commercial / AAA) you can now 
   - ^, ^^, ^^^: but, I'll someday add in raytracing into some form of "nanite" clumps or other semi-volumetric discrete mesh data, instead of going through the legacy shading/sorting timesinks again.
   - We have per-material, per-model, per-pipeline properties. Easily create a material e.g. transparent, doublesided; add new `shaders` with all the static and dynamic uniform data you need, instanced geometry etc.
   - Render pipeline knows if you modified any default properties and creates pipelines from unique materials. Tries its best to batch per unique material and per model to minimise GPU-CPU communication, and has instancing, but it's not Indirect Rendering.
+  - `TODO:` Very nice to have: because we have to do lots of manual vulkan "bullshit" anyway, create a barrier command graph for Vulkan (the two level render graph idea from [ipotrick](https://ipotrick.github.io/site/blogs/practical-efficient-rendergraphs/#render-graphs-two-level-command-recording))
   - Expanded, added to, and explained Khronos' & JanhSimon's `Headset`, `Context`, `Renderer`/`Pipeline`, `MirrorView` etc, and the easily misleading & hard to customize khronos vulkan <-> openxr implementation. Especially regarding multipass vs singlepass & multiview, and what it takes if you want to use your own renderer or a diffrent API like `webgpu`. (look for `"// [tdbe]" `)
 
 ## `Input` class and `InputData`.
@@ -204,7 +205,7 @@ In any case, thanks to open-source (as opposed to commercial / AAA) you can now 
 
 ## A typical run log:
 
-* Game world load, setup, updates & render loops, unload and exit. [TypicalRunLogSample.md](https://github.com/tdbe/openxr-vulkan-gamedev-framework/blob/main/TypicalRunLogSample.md)
+* Game world load, setup, updates & render loops, unload and exit. [TypicalRunLogAndDebugOptions.md](https://github.com/tdbe/openxr-vulkan-gamedev-framework/blob/main/TypicalRunLogAndDebugOptions.md)
 
 # Attributions #2
 
