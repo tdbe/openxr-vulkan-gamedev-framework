@@ -1,15 +1,16 @@
 #pragma once
 #include <boost/bimap.hpp>
+#include <boost/assign.hpp>
 #include <string>
 #include <array>
 #include <vector>
 #include <tuple>
 #include <glm/mat4x4.hpp>
-#include <glm/vec4.hpp>
 #include <unordered_map>
 
-#include "GameDataPool.h"
-#include "TiledGameDataPools.h"
+#include "TiledGameDataPool.h"
+#include "TiledGameDataPoolsGroup.h"
+#include "TiledGameDataPoolsTable.h"
 #include "GameDataId.h"
 
 namespace Game
@@ -64,6 +65,15 @@ namespace Game
             static const uint64_t A_NPC_MYSTERY_SPHERE = 1ULL<<62;
             static const uint64_t A_NPC_SQUID = 1ULL<<63;
             
+            static const inline boost::bimap<uint16_t, std::string> materialRenderQueues = boost::assign::list_of<boost::bimap<uint16_t, std::string>::relation>
+            (100u, "opaque")
+            //(150u, "clip")
+            (200u, "light_fixtures_opaque")
+            (250u, "vfx_after_opaque")
+            //(300u, "fade")
+            (400u, "transparent")
+            (500u, "vfx_overlay");            
+                    
             // [tdbe] Note: always update this when adding a new type
             static const inline std::vector<uint64_t> typeUIDsForPools = {GAME_ENTITY_OBJECTS, TRANSFORM_COMPONENTS, PARENT_COMPONENTS, CHILDREN_COMPONENTS, BOUNDS_COMPONENTS, A_NPC_SQUID, A_NPC_MYSTERY_SPHERE};
             // [tdbe] Note: always update this when adding a new type
@@ -121,7 +131,8 @@ namespace Game
             /// We have global, per mesh, and per material data, all found in these Materials. The data modifies the
             /// vulkan descriptor or pipeline used if you change a corresponding property.
             /// Drawcalls grouped per pipeline & material, then per model.
-            GameDataPool<CMaterial>* materialComponents = nullptr;
+            /// The Render Queue is represented by the ordering of the Groups in this <see cref="TiledGameDataPoolsGroup"/>
+            TiledGameDataPoolsGroup<CMaterial>* materialComponents = nullptr;
           #pragma endregion Shared Components
         
           #pragma region Sparse Components  
@@ -189,14 +200,14 @@ namespace Game
 #pragma region Scripting
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual entities are on <see cref="GameDataPool"/>'s.
         /// (across all game worlds and entity types)
-        boost::bimap<std::string, GameDataId::ID> namedGameObjectIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedGameObjectIDs;
 
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual components are on <see cref="GameDataPool"/>'s.
-        boost::bimap<std::string, GameDataId::ID> namedModelComponentIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedModelComponentIDs;
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual components are on <see cref="GameDataPool"/>'s.
-        boost::bimap<std::string, GameDataId::ID> namedMaterialComponentIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedMaterialComponentIDs;
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual components are on <see cref="GameDataPool"/>'s.
-        boost::bimap<std::string, GameDataId::ID> namedLightComponentIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedLightComponentIDs;
 #pragma endregion Scripting
 
         bool LoadGameWorlds();

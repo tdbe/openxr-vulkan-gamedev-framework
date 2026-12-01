@@ -1,4 +1,3 @@
-
 #include "../Utils/Util.h"
 
 #include "GameData.h"
@@ -88,7 +87,7 @@ GameComponent* GameData::GetComponent(GameDataId::ID id)
     }
     else if (id.typeUID == TypeUIDs.MATERIAL_COMPONENTS)
     {
-        return gameWorlds[id.worldIndex]->materialComponents->GetItem(id);
+        return gameWorlds[id.worldIndex]->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
     }
     else if (id.typeUID == TypeUIDs.LIGHT_COMPONENTS)
     {
@@ -143,7 +142,8 @@ void GameData::ClearComponent(GameDataId::ID id, bool unsafe)
     }
     else if (id.typeUID == TypeUIDs.MATERIAL_COMPONENTS)
     {
-        gameWorlds[id.worldIndex]->materialComponents->ClearItem(gameWorlds[id.worldIndex]->materialComponents->GetItem(id), unsafe);
+        auto pool = gameWorlds[id.worldIndex]->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion);
+        pool->ClearItem(pool->GetItem(id), unsafe);
     }
     else if (id.typeUID == TypeUIDs.LIGHT_COMPONENTS)
     {
@@ -170,11 +170,11 @@ bool GameData::LoadModels()
     util::DebugLog("\n[Game][GameData][LoadModels]\t\t~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
     util::DebugLog("[Game][GameData][LoadModels]\t\t Loading Models");
     bool success = true;
-    int entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
-    if(mainEntityWorld->modelComponents != nullptr) { util::DebugError("[GameData][LoadModels]\t Somebody forgot to clear their pool (mainEntityWorld)!"); mainEntityWorld->modelComponents->ClearItems(false); }
-    mainEntityWorld->modelComponents = new GameDataPool<CModel>(AllocationMagicNumbers::MAX_MODELS, 
+    int16_t entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
+    if(mainEntityWorld->modelComponents != nullptr) { util::DebugError("[GameData][LoadModels]\t Somebody forgot to clear their pool (mainEntityWorld)!"); mainEntityWorld->modelComponents->~TiledGameDataPool(); }
+    mainEntityWorld->modelComponents = new TiledGameDataPool<CModel>(AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, 
                                                                     AllocationMagicNumbers::MAX_MODELS, entityObjectsWorldIndex,
-                                                                    TypeUIDs.MODEL_COMPONENTS);
+                                                                    TypeUIDs.MODEL_COMPONENTS, 0u);
     
     DeleteAllMeshData(); // [tdbe] (meshes are kept on the gpu)
     meshData = new MeshData();
@@ -182,127 +182,127 @@ bool GameData::LoadModels()
     CModel* gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/quad.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"quadModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"quadModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/ground_displaced_4096.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"groundModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"groundModelComp", gco->id});
     ConfiguredGameModel(gco);
     
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Ruins.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"ruinsModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"ruinsModelComp", gco->id});
     ConfiguredGameModel(gco);
     
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Car.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"carModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"carModelComp", gco->id});
     ConfiguredGameModel(gco);
     
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Beetle_glassless.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"beetleModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"beetleModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Beetle_glass_only.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"beetleGlassModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"beetleGlassModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Bike.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"bikeModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"bikeModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Hand.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"handModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"handModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/cube.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"cubeModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"cubeModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Logo_OpenXR_Vulkan.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"logoModel1Comp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"logoModel1Comp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Logo_Framework.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"logoModel2Comp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"logoModel2Comp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Text_Locomotion_Flat.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"textLocomotionModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"textLocomotionModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Text_Suda_Beam_Flat.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"textSudaBeamModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"textSudaBeamModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Text_See_Controls_md.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"textSeeControlsMdModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"textSeeControlsMdModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/icosphere_subdiv4_half_smooth.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"icosphereModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"icosphereModelComp", gco->id});
     ConfiguredGameModel(gco);
     
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/icosphere_subdiv4_smooth.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"icosphereSmoothModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"icosphereSmoothModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/icosphere_subdiv3_0.75_smooth.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"icosphereRoughModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"icosphereRoughModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/tube_light_1_03.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"tube_light_1_03", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"tube_light_1_03", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/SudaBeam.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"sudaBeamModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"sudaBeamModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/Squid_Happy_Grumpy.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"squidModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"squidModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     gco = mainEntityWorld->modelComponents->GetFreeItem();
     if (!meshData->LoadModel("models/SuzanneHighQuality20k.obj", MeshData::Color::White, gco))
         return false;
-    namedModelComponentIDs.insert({"suzanneMonkeModelComp", gco->id});
+    namedModelComponentIDs[gco->id.worldIndex].insert({"suzanneMonkeModelComp", gco->id});
     ConfiguredGameModel(gco);
 
     // [tdbe] NOTE: when you add a thing here, remember to check if it fits in AllocationMagicNumbers::MAX_XXXX 
@@ -317,68 +317,68 @@ bool GameData::LoadMaterials()
     util::DebugLog("[Game][GameData][LoadMaterials]\t\t Loading Materials");
     bool success = true;
     
-    int entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
-    //int npcEntityObjectsWorldIndex = GameWorldsIndexOf(npcEntitiesWorld);
-    int vfxEntityWorldIndex = GameWorldsIndexOf(vfxEntityWorld);
+    int16_t entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
+    //int16_t npcEntityObjectsWorldIndex = GameWorldsIndexOf(npcEntitiesWorld);
+    int16_t vfxEntityWorldIndex = GameWorldsIndexOf(vfxEntityWorld);
     
-    if(mainEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool!"); mainEntityWorld->materialComponents->ClearItems(false); }
-    mainEntityWorld->materialComponents = new GameDataPool<CMaterial>(AllocationMagicNumbers::MAX_MATERIALS, AllocationMagicNumbers::MAX_MATERIALS, 
+    if(mainEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool!"); mainEntityWorld->materialComponents->~TiledGameDataPoolsGroup(); }
+    mainEntityWorld->materialComponents = new TiledGameDataPoolsGroup<CMaterial>(TypeUIDs::materialRenderQueues, AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_MATERIALS, 
                                                                         entityObjectsWorldIndex, TypeUIDs.MATERIAL_COMPONENTS);
     
-    if(vfxEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool (vfx entities)!"); vfxEntityWorld->materialComponents->ClearItems(false); }
-    vfxEntityWorld->materialComponents = new GameDataPool<CMaterial>(AllocationMagicNumbers::MAX_VFX_MATERIALS, AllocationMagicNumbers::MAX_VFX_MATERIALS, 
+    if(vfxEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool (vfx entities)!"); vfxEntityWorld->materialComponents->~TiledGameDataPoolsGroup(); }
+    vfxEntityWorld->materialComponents = new TiledGameDataPoolsGroup<CMaterial>(TypeUIDs::materialRenderQueues, AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_VFX_MATERIALS, 
                                                                            vfxEntityWorldIndex, TypeUIDs.MATERIAL_COMPONENTS);
-
-    CMaterial* gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"skyMaterialComp", gco->id});
+    uint16_t opaqueQ = TypeUIDs::materialRenderQueues.right.at("opaque");
+    uint16_t lightFixtureQ = TypeUIDs::materialRenderQueues.right.at("light_fixtures_opaque");
+    uint16_t vfxOpaqueQ = TypeUIDs::materialRenderQueues.right.at("vfx_after_opaque");
+    uint16_t transparentQ = TypeUIDs::materialRenderQueues.right.at("transparent");
+    uint16_t vfxOverlayQ = TypeUIDs::materialRenderQueues.right.at("vfx_overlay");
+    
+    CMaterial* gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"skyMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"diffuseMetalishMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseMetalishMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"diffuseStoneMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseStoneMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"diffuseTripIcosphereMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseTripIcosphereMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"diffuseEyesMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseEyesMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
     
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"textMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"textMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"logoMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"logoMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    // [tdbe] ^ all the (entities with the) materials above are meant to have the same diffuse style blend pipeline,
-    // so they'll be batched in the <see cref="Renderer"/> because the materials are reserved here in relative order in the pool.
+    // [tdbe] ^ all the (entities with the) materials above are meant to have the same diffuse style opaque blend pipeline
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"groundMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(lightFixtureQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"squidMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    // [tdbe] customization / hack: we skip <see cref="skip"/> free slots in case we want to 
-    // add more materials with the same pipeline as above, during runtime, that we want batched.
-    uint32_t skip = 20;
-    std::tuple<uint32_t, uint32_t> lastDiffuseMaterialAt(0u, gco->id.indexInChunk);// we'd have to share this with whoever adds new mats at runtime
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(lightFixtureQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"lightMaterialComp", gco->id});
+    ConfiguredGameMaterial(gco);
+
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(lightFixtureQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"tentacleLightMaterialComp", gco->id});
+    ConfiguredGameMaterial(gco);
     
-    gco = mainEntityWorld->materialComponents->GetFreeItem(skip);
-    namedMaterialComponentIDs.insert({"squidMaterialComp", gco->id});
-    ConfiguredGameMaterial(gco);
-
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"lightMaterialComp", gco->id});
-    ConfiguredGameMaterial(gco);
-
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"tentacleLightMaterialComp", gco->id});
+    
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOpaqueQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"groundMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
     // [tdbe] Transparent materials (todo: add a job for sorting objects.
@@ -391,45 +391,45 @@ bool GameData::LoadMaterials()
     // (otherwise the lack of triangle/any sorting will result in the same object's backfaces sometimes being rendered on top of its frontfaces)
     // (an entity (and its model component) can have multiple materials, the engine doesn't care / enforce it but only copies the unioform data from the first entry.)
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"diffuseTransparentBackfaceInstancedMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseTransparentBackfaceInstancedMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"bikeTransparentBackfaceMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"bikeTransparentBackfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"diffuseTransparentFrontfaceInstancedMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseTransparentFrontfaceInstancedMaterialComp", gco->id});
     ConfiguredGameMaterial(gco); 
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"bikeTransparentFrontfaceMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"bikeTransparentFrontfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"glassTransparentBackfaceMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"glassTransparentBackfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
-    gco = mainEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"glassTransparentFrontfaceMaterialComp", gco->id});
+    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"glassTransparentFrontfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
     // [tdbe] VFX materials
 
-    gco = vfxEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"skyOfChaperoneMaterialComp", gco->id});
+    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"skyOfChaperoneMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
     
-    gco = vfxEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"floorGridMaterialComp", gco->id});
+    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"floorGridMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = vfxEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"ceilingGridMaterialComp", gco->id});
+    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"ceilingGridMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = vfxEntityWorld->materialComponents->GetFreeItem();
-    namedMaterialComponentIDs.insert({"handsMaterialComp", gco->id});
+    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    namedMaterialComponentIDs[gco->id.worldIndex].insert({"handsMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
     // [tdbe] NOTE: when you add a thing here, remember to check if it fits in AllocationMagicNumbers::MAX_XXXX
@@ -443,35 +443,35 @@ bool GameData::LoadGameLights()
     util::DebugLog("[Game][GameData][LoadLights]\t\t Loading Lights");
     bool success = true;
     
-    int entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
+    int16_t entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
     
-    if(mainEntityWorld->lightComponents != nullptr) { util::DebugError("[GameData][LoadGameLights]\t Somebody forgot to clear their pool!"); mainEntityWorld->lightComponents->ClearItems(false); }
-    mainEntityWorld->lightComponents = new GameDataPool<CLight>(AllocationMagicNumbers::LIGHTS_COUNT, 
-                                                AllocationMagicNumbers::LIGHTS_COUNT, 
-                                                entityObjectsWorldIndex,
-                                                TypeUIDs.LIGHT_COMPONENTS);
+    if(mainEntityWorld->lightComponents != nullptr) { util::DebugError("[GameData][LoadGameLights]\t Somebody forgot to clear their pool!"); mainEntityWorld->lightComponents->~TiledGameDataPool(); }
+    mainEntityWorld->lightComponents = new TiledGameDataPool<CLight>(AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, 
+                                                                    AllocationMagicNumbers::LIGHTS_COUNT, 
+                                                                    entityObjectsWorldIndex,
+                                                                    TypeUIDs.LIGHT_COMPONENTS, 0u);
 
     CLight* gco = mainEntityWorld->lightComponents->GetFreeItem();
-    namedLightComponentIDs.insert({"mainDirectionalLightComp", gco->id});
+    namedLightComponentIDs[gco->id.worldIndex].insert({"mainDirectionalLightComp", gco->id});
     ConfiguredGameLight(gco);
 
     for (int i = 1; i < 7; i++)
     {
         gco = mainEntityWorld->lightComponents->GetFreeItem();
-        namedLightComponentIDs.insert({"tentacleLightComp0" + util::ToString(i, true), gco->id});
+        namedLightComponentIDs[gco->id.worldIndex].insert({"tentacleLightComp0" + util::ToString(i, true), gco->id});
         ConfiguredGameLight(gco);
     }
 
     gco = mainEntityWorld->lightComponents->GetFreeItem();
-    namedLightComponentIDs.insert({"handLight01Comp", gco->id});
+    namedLightComponentIDs[gco->id.worldIndex].insert({"handLight01Comp", gco->id});
     ConfiguredGameLight(gco);
 
     gco = mainEntityWorld->lightComponents->GetFreeItem();
-    namedLightComponentIDs.insert({"handLight02Comp", gco->id});
+    namedLightComponentIDs[gco->id.worldIndex].insert({"handLight02Comp", gco->id});
     ConfiguredGameLight(gco);
 
     gco = mainEntityWorld->lightComponents->GetFreeItem();
-    namedLightComponentIDs.insert({"bikeLightComp", gco->id});
+    namedLightComponentIDs[gco->id.worldIndex].insert({"bikeLightComp", gco->id});
     ConfiguredGameLight(gco);
 
     // [tdbe] NOTE: when you add a thing here, remember to check if it fits in AllocationMagicNumbers::MAX_XXXX
@@ -484,14 +484,14 @@ bool GameData::LoadGameEntityObjects()
     util::DebugLog("\n[Game][GameData][LoadGameEntityObjects]\t\t~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
     util::DebugLog("[Game][GameData][LoadGameEntityObjects]\t\t Loading Game Entity Objects (main mainEntityWorld)");
     bool success = true;
-    int entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
+    int16_t entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
 
-    if (mainEntityWorld->entityArchetypePool != nullptr) { util::DebugError("[GameData][LoadGameEntityObjects]\t Somebody forgot to clear their pool (entityArchetypePool)!"); mainEntityWorld->entityArchetypePool->ClearItems(false); }
-    mainEntityWorld->entityArchetypePool = new TiledGameDataPools<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>(
+    if (mainEntityWorld->entityArchetypePool != nullptr) { util::DebugError("[GameData][LoadGameEntityObjects]\t Somebody forgot to clear their pool (entityArchetypePool)!"); mainEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable(); }
+    mainEntityWorld->entityArchetypePool = new TiledGameDataPoolsTable<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>(
                                                         TypeUIDs.typeUIDsForPools,
                                                         AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, 
                                                         AllocationMagicNumbers::MAX_GAME_ENTITY_OBJECTS,
-                                                        entityObjectsWorldIndex);
+                                                        entityObjectsWorldIndex, 0u);
     
     GameEntityObject* gento = nullptr;
     GameComponent* comp = nullptr;
@@ -501,34 +501,34 @@ bool GameData::LoadGameEntityObjects()
     CBounds* bounds = nullptr;
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("worldRoot");// [tdbe] don't worry the name is not stored on the entity, there's a separate bidirectional hash map for scriptable objects.
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);// [tdbe] we are specifying we want a spot in the same chunk as the entity we just requested.
+    gento->SetName("worldRoot", gento->id.worldIndex);// [tdbe] don't worry the name is not stored on the entity, there's a separate bidirectional hash map for scriptable objects.
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);// [tdbe] we are specifying we want a spot in the same chunk as the entity we just requested.
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    namedGameObjectIDs.insert({"worldRoot", gento->id});
+    namedGameObjectIDs[gento->id.worldIndex].insert({"worldRoot", gento->id});
     ConfiguredGameObject(gento);
 
     // [tdbe] (the following order does not affect render/batching order; that order's in the material pool)
 
     // [tdbe] entities with Lights
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("mainDirectionalLight");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("mainDirectionalLight", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedLightComponentIDs.left.at("mainDirectionalLightComp"));
+    comp = GetComponent(namedLightComponentIDs[gento->id.worldIndex].left.at("mainDirectionalLightComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     static_cast<CLight*>(comp)->SetVisible(false);
@@ -537,105 +537,105 @@ bool GameData::LoadGameEntityObjects()
     for (int i = 1; i < 7; i++)
     {
         gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-        gento->SetName("tentacle0" + util::ToString(i, true));
-        trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+        gento->SetName("tentacle0" + util::ToString(i, true), gento->id.worldIndex);
+        trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
         trans->AddOwnerId(gento->id);
         gento->AddComponentId(trans->id);
-        parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+        parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
         parent->AddOwnerId(gento->id);
         gento->AddComponentId(parent->id);
-        children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+        children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
         children->AddOwnerId(gento->id);
         gento->AddComponentId(children->id);
-        comp = GetComponent(namedLightComponentIDs.left.at("tentacleLightComp0" + util::ToString(i, true)));
+        comp = GetComponent(namedLightComponentIDs[gento->id.worldIndex].left.at("tentacleLightComp0" + util::ToString(i, true)));
         comp->AddOwnerId(gento->id);
         gento->AddComponentId(comp->id);
         static_cast<CLight*>(comp)->SetVisible(false);
-        comp = GetComponent(namedModelComponentIDs.left.at("tube_light_1_03"));
+        comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("tube_light_1_03"));
         comp->AddOwnerId(gento->id);
         gento->AddComponentId(comp->id);
-        bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+        bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
         bounds->SetBoundsAABB(static_cast<CModel*>(comp));
         bounds->AddOwnerId(gento->id);
         gento->AddComponentId(bounds->id);
-        comp = GetComponent(namedMaterialComponentIDs.left.at("tentacleLightMaterialComp"));
+        comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("tentacleLightMaterialComp"));
         comp->AddOwnerId(gento->id);
         gento->AddComponentId(comp->id);
         ConfiguredGameObject(gento);
     }    
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("handLight01");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("handLight01", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedLightComponentIDs.left.at("handLight01Comp"));
+    comp = GetComponent(namedLightComponentIDs[gento->id.worldIndex].left.at("handLight01Comp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     static_cast<CLight*>(comp)->SetVisible(false);
-    comp = GetComponent(namedModelComponentIDs.left.at("tube_light_1_03"));// [tdbe] Todo: need a procedural capsule that can be squished while preserving hemispherical ends
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("tube_light_1_03"));// [tdbe] Todo: need a procedural capsule that can be squished while preserving hemispherical ends
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("lightMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("lightMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("handLight02");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("handLight02", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedLightComponentIDs.left.at("handLight02Comp"));
+    comp = GetComponent(namedLightComponentIDs[gento->id.worldIndex].left.at("handLight02Comp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     static_cast<CLight*>(comp)->SetVisible(false);
-    comp = GetComponent(namedModelComponentIDs.left.at("tube_light_1_03"));// [tdbe] Todo: need a procedural capsule that can be squished while preserving hemispherical ends
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("tube_light_1_03"));// [tdbe] Todo: need a procedural capsule that can be squished while preserving hemispherical ends
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("lightMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("lightMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("bikeLight");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("bikeLight", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedLightComponentIDs.left.at("bikeLightComp"));
+    comp = GetComponent(namedLightComponentIDs[gento->id.worldIndex].left.at("bikeLightComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     static_cast<CLight*>(comp)->SetVisible(false);
     // comp = GetComponent(namedModelComponentIDs["tube_light_1_03"]);// [tdbe] Todo: need a procedural capsule that can
     // be squished while preserving hemispherical ends comp->AddOwnerId(gento->id); gento->AddComponentId(comp->id);
-    // bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    // bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     // bounds->SetBoundsAABB(static_cast<Model*>(comp));
     // bounds->AddOwnerId(gento->id);
     // gento->AddComponentId(bounds->id);
@@ -647,20 +647,20 @@ bool GameData::LoadGameEntityObjects()
     // [tdbe] world sky
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("icosphereSkybox_world");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("icosphereSkybox_world", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("icosphereSmoothModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("icosphereSmoothModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("skyMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("skyMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
@@ -668,516 +668,516 @@ bool GameData::LoadGameEntityObjects()
     // [tdbe] regular game entities
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("ground");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("ground", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("groundModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("groundModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("groundMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("groundMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("ruins");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("ruins", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("ruinsModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("ruinsModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseStoneMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseStoneMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("carLeft");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("carLeft", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("carModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("carModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseMetalishMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseMetalishMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("carRight");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("carRight", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("carModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("carModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseMetalishMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseMetalishMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("beetle");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("beetle", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("beetleModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("beetleModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseMetalishMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseMetalishMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("beetleGlass");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("beetleGlass", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("beetleGlassModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("beetleGlassModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("glassTransparentFrontfaceMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("glassTransparentFrontfaceMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("glassTransparentBackfaceMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("glassTransparentBackfaceMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("bike");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("bike", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("bikeModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("bikeModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("bikeTransparentFrontfaceMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("bikeTransparentFrontfaceMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("bikeTransparentBackfaceMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("bikeTransparentBackfaceMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("logo1");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("logo1", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("logoModel1Comp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("logoModel1Comp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("logoMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("logoMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("logo2");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("logo2", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("logoModel2Comp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("logoModel2Comp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("logoMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("logoMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("textLocomotion");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("textLocomotion", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("textLocomotionModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("textLocomotionModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("textMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("textMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("textSudaBeam");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("textSudaBeam", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("textSudaBeamModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("textSudaBeamModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("textMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("textMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("textSeeControlsMd");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("textSeeControlsMd", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("textSeeControlsMdModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("textSeeControlsMdModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("textMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("textMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("cube");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("cube", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("cubeModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("cubeModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseStoneMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseStoneMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("icosphereSmoothTripInstancing");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("icosphereSmoothTripInstancing", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("icosphereSmoothModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("icosphereSmoothModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseTripIcosphereMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseTripIcosphereMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("icosphereSmoothForInstancing");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("icosphereSmoothForInstancing", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("icosphereSmoothModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("icosphereSmoothModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseTransparentFrontfaceInstancedMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseTransparentFrontfaceInstancedMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseTransparentBackfaceInstancedMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseTransparentBackfaceInstancedMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("sudaBeam01");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("sudaBeam01", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("sudaBeamModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("sudaBeamModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseMetalishMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseMetalishMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("sudaBeam02");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("sudaBeam02", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("sudaBeamModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("sudaBeamModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseMetalishMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseMetalishMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("squid");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("squid", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("squidModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("squidModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("squidMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("squidMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
     
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("testSquid");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("testSquid", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("squidModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("squidModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("squidMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("squidMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("monke");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("monke", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("suzanneMonkeModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("suzanneMonkeModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseStoneMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseStoneMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("monkeEye1");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("monkeEye1", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("icosphereRoughModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("icosphereRoughModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseEyesMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseEyesMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = mainEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("monkeEye2");
-    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("monkeEye2", gento->id.worldIndex);
+    trans = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = GetComponent(namedModelComponentIDs.left.at("icosphereRoughModelComp"));
+    comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("icosphereRoughModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = mainEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("diffuseEyesMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("diffuseEyesMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
@@ -1193,14 +1193,14 @@ bool GameData::LoadVFXEntityObjects()
     util::DebugLog("\n[Game][GameData][LoadVFXEntityObjects]\t\t~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
     util::DebugLog("[Game][GameData][LoadVFXEntityObjects]\t\t Loading Game VFX Objects (vfxEntityWorld)");
     bool success = true;
-    int vfxEntityWorldIndex = GameWorldsIndexOf(vfxEntityWorld);
+    int16_t vfxEntityWorldIndex = GameWorldsIndexOf(vfxEntityWorld);
     
-    if (vfxEntityWorld->entityArchetypePool != nullptr) { util::DebugError("[GameData][LoadGameVFXEntityObjects]\t Somebody forgot to clear their pool (vfxEntityWorld->entityArchetypePool)!"); vfxEntityWorld->entityArchetypePool->ClearItems(false); }
-     vfxEntityWorld->entityArchetypePool = new TiledGameDataPools<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>(
+    if (vfxEntityWorld->entityArchetypePool != nullptr) { util::DebugError("[GameData][LoadGameVFXEntityObjects]\t Somebody forgot to clear their pool (vfxEntityWorld->entityArchetypePool)!"); vfxEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable(); }
+     vfxEntityWorld->entityArchetypePool = new TiledGameDataPoolsTable<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>(
                                                         TypeUIDs.typeUIDsForPools,
                                                         AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, 
                                                         AllocationMagicNumbers::MAX_VFX_GAME_ENTITY_OBJECTS,
-                                                        vfxEntityWorldIndex);
+                                                        vfxEntityWorldIndex, 0u);
 
     GameEntityObject* gento = nullptr;
     GameComponent* comp = nullptr;
@@ -1210,119 +1210,119 @@ bool GameData::LoadVFXEntityObjects()
     CBounds* bounds = nullptr;
 
     gento = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("worldRoot");
-    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("worldRoot", gento->id.worldIndex);
+    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
     ConfiguredGameObject(gento);
     
 
     gento = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("icosphereSkybox_chaperone");
-    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("icosphereSkybox_chaperone", gento->id.worldIndex);
+    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs.left.at("icosphereModelComp"));// stole model from main world
+    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs[GameWorldsIndexOf(mainEntityWorld)].left.at("icosphereModelComp"));// stole model from main world
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("skyOfChaperoneMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[GameWorldsIndexOf(vfxEntityWorld)].left.at("skyOfChaperoneMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("floorGrid");
-    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("floorGrid", gento->id.worldIndex);
+    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs.left.at("quadModelComp"));// stole model from main world
+    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs[GameWorldsIndexOf(mainEntityWorld)].left.at("quadModelComp"));// stole model from main world 
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("floorGridMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("floorGridMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("ceilingGrid");
-    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("ceilingGrid", gento->id.worldIndex);
+    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs.left.at("quadModelComp"));// stole model from main world
+    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs[GameWorldsIndexOf(mainEntityWorld)].left.at("quadModelComp"));// stole model from main world
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("ceilingGridMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("ceilingGridMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("handLeft");
-    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("handLeft", gento->id.worldIndex);
+    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs.left.at("handModelComp"));// stole model from main world
+    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs[GameWorldsIndexOf(mainEntityWorld)].left.at("handModelComp"));// stole model from main world
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("handsMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("handsMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
 
     gento = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<GameEntityObject>().GetFreeItem();
-    gento->SetName("handRight");
-    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(0, gento->id.chunkIndex);
+    gento->SetName("handRight", gento->id.worldIndex);
+    trans = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CTransform>().GetFreeItem(gento->id.chunkIndex);
     trans->AddOwnerId(gento->id);
     gento->AddComponentId(trans->id);
-    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(0, gento->id.chunkIndex);
+    parent = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CParent>().GetFreeItem(gento->id.chunkIndex);
     parent->AddOwnerId(gento->id);
     gento->AddComponentId(parent->id);
-    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(0, gento->id.chunkIndex);
+    children = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CChildren>().GetFreeItem(gento->id.chunkIndex);
     children->AddOwnerId(gento->id);
     gento->AddComponentId(children->id);
-    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs.left.at("handModelComp"));// stole model from main world
-    // comp = GetComponent(namedModelComponentIDs.left.at("icosphereSmoothModelComp"));
+    comp = mainEntityWorld->modelComponents->GetItem(namedModelComponentIDs[GameWorldsIndexOf(mainEntityWorld)].left.at("handModelComp"));// stole model from main world
+    // comp = GetComponent(namedModelComponentIDs[gento->id.worldIndex].left.at("icosphereSmoothModelComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
-    bounds = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(0, gento->id.chunkIndex);
+    bounds = vfxEntityWorld->entityArchetypePool->GetSubpoolByType<CBounds>().GetFreeItem(gento->id.chunkIndex);
     bounds->SetBoundsAABB(static_cast<CModel*>(comp));
     bounds->AddOwnerId(gento->id);
     gento->AddComponentId(bounds->id);
-    comp = GetComponent(namedMaterialComponentIDs.left.at("handsMaterialComp"));
+    comp = GetComponent(namedMaterialComponentIDs[gento->id.worldIndex].left.at("handsMaterialComp"));
     comp->AddOwnerId(gento->id);
     gento->AddComponentId(comp->id);
     ConfiguredGameObject(gento);
@@ -1338,9 +1338,9 @@ bool GameData::LoadPlayers()
     util::DebugLog("[Game][GameData][LoadPlayers]\t\t Loading Players:");
     bool success = true;
     playerObjects.resize(AllocationMagicNumbers.MAX_PLAYER_OBJECTS);
-    playerObjects.at(0) = new PlayerObject(namedGameObjectIDs.left.at("worldRoot"), 
-                                           namedGameObjectIDs.left.at("handLeft"),
-                                           namedGameObjectIDs.left.at("handRight"), 
+    playerObjects.at(0) = new PlayerObject(namedGameObjectIDs[mainEntityWorld->entityArchetypePool->GetWorldIndex()].left.at("worldRoot"), 
+                                           namedGameObjectIDs[vfxEntityWorld->entityArchetypePool->GetWorldIndex()].left.at("handLeft"),
+                                           namedGameObjectIDs[vfxEntityWorld->entityArchetypePool->GetWorldIndex()].left.at("handRight"), 
                                            "XR Player 1");
 
     // [tdbe] NOTE: when you add a thing here, remember to check if it fits in AllocationMagicNumbers::MAX_XXXX
@@ -1355,26 +1355,26 @@ bool GameData::LoadPlayers()
 void Game::GameData::ConfiguredGameObject(GameEntityObject* newObject)
 {
     util::DebugLog("[Game][GameData][LoadGameWorlds][GameEntityObject]\t Configured {name: \"" + newObject->GetName() + "\", id: \"" + 
-                    newObject->id.PrintGlobalUID() + "\", is std::type_index(typeid(GameEntityObject)): " +
-                    util::ToString(newObject->id.typeIndex == std::type_index(typeid(GameEntityObject))) + ".");
+                    newObject->id.PrintGlobalUidToString() + "\", is std::type_index(typeid(GameEntityObject)): " +
+                    TypeUIDs.ToString(newObject->id.typeUID) + ".");
 }
 
 void Game::GameData::ConfiguredGameModel(CModel* newObject)
 {
-    util::DebugLog("[Game][GameData][LoadGameWorlds][Component][Model]\t Configured component with id: \"" + newObject->id.PrintGlobalUID() +
-                   "\", is std::type_index(typeid(Model)): " + util::ToString(newObject->id.typeIndex == std::type_index(typeid(CModel))) + ".");
+    util::DebugLog("[Game][GameData][LoadGameWorlds][Component][Model]\t Configured component with id: \"" + newObject->id.PrintGlobalUidToString() +
+                   "\", is std::type_index(typeid(Model)): " + TypeUIDs.ToString(newObject->id.typeUID) + ".");
 }
 
 void Game::GameData::ConfiguredGameMaterial(CMaterial* newObject)
 {
-    util::DebugLog("[Game][GameData][LoadGameWorlds][Component][CMaterial]\t Configured component with id: \"" + newObject->id.PrintGlobalUID() + 
-                    "\", is std::type_index(typeid(CMaterial)): " + util::ToString(newObject->id.typeIndex == std::type_index(typeid(CMaterial))) + ".");
+    util::DebugLog("[Game][GameData][LoadGameWorlds][Component][CMaterial]\t Configured component with id: \"" + newObject->id.PrintGlobalUidToString() + 
+                    "\", is std::type_index(typeid(CMaterial)): " + TypeUIDs.ToString(newObject->id.typeUID) + ".");
 }
 
 void GameData::ConfiguredGameLight(CLight* newObject)
 {
-    util::DebugLog("[Game][GameData][LoadGameWorlds][Component][CLight]\t Configured component with id: \"" + newObject->id.PrintGlobalUID() +
-                   "\", is std::type_index(typeid(CLight)): " + util::ToString(newObject->id.typeIndex == std::type_index(typeid(CLight))) + ".");
+    util::DebugLog("[Game][GameData][LoadGameWorlds][Component][CLight]\t Configured component with id: \"" + newObject->id.PrintGlobalUidToString() +
+                   "\", is std::type_index(typeid(CLight)): " + TypeUIDs.ToString(newObject->id.typeUID) + ".");
 }
 #pragma endregion LoaderLogging
 
@@ -1382,14 +1382,14 @@ void GameData::ConfiguredGameLight(CLight* newObject)
 void GameData::OnGameEntityObjectAddedHandler(GameEntityObject* newObject)
 {
     util::DebugLog("[Game][GameData][GameEntityObject]\t Using: {name: \"" + newObject->GetName() + "\", id: \"" +
-                   newObject->id.PrintGlobalUID() + "\", is std::type_index(typeid(GameEntityObject)): " +
-                   util::ToString(newObject->id.typeIndex == std::type_index(typeid(GameEntityObject))) + ".");
+                   newObject->id.PrintGlobalUidToString() + "\", is std::type_index(typeid(GameEntityObject)): " +
+                   TypeUIDs.ToString(newObject->id.typeUID) + ".");
 }
 
 void GameData::OnGameEntityObjectRemovedHandler(GameEntityObject* oldObject)
 {
     util::DebugLog("[Game][GameData][GameEntityObject]\t Disusing: {name: \"" + oldObject->GetName() + "\", id: \"" +
-                   oldObject->id.PrintGlobalUID() + "\" .\n");
+                   oldObject->id.PrintGlobalUidToString() + "\" .\n");
 }
 
 void GameData::HookOnGameObjectEvents()
@@ -1497,13 +1497,13 @@ void Game::GameData::DeleteEntityPools()
     if(mainEntityWorld != nullptr && mainEntityWorld->entityArchetypePool != nullptr)
     {
         mainEntityWorld->entityArchetypePool->ClearItems(true, fast);
-        mainEntityWorld->entityArchetypePool->~TiledGameDataPools();
+        mainEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
         mainEntityWorld->entityArchetypePool = nullptr;
     }
     if(vfxEntityWorld != nullptr && vfxEntityWorld->entityArchetypePool != nullptr)
     {
         vfxEntityWorld->entityArchetypePool->ClearItems(true, fast);
-        vfxEntityWorld->entityArchetypePool->~TiledGameDataPools();
+        vfxEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
         vfxEntityWorld->entityArchetypePool = nullptr;
     }
     util::DebugLog("[Game][GameData][GameData]\t Deleted Entity Pools.");
@@ -1517,25 +1517,25 @@ void Game::GameData::DeleteComponentPools()
         if(mainEntityWorld->entityArchetypePool != nullptr)
         {
             mainEntityWorld->entityArchetypePool->ClearItems(true, fast);
-            mainEntityWorld->entityArchetypePool->~TiledGameDataPools();
+            mainEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
             mainEntityWorld->entityArchetypePool = nullptr;
         }
         if(mainEntityWorld->modelComponents != nullptr)
         {
             mainEntityWorld->modelComponents->ClearItems(true, fast);
-            mainEntityWorld->modelComponents->~GameDataPool();
+            mainEntityWorld->modelComponents->~TiledGameDataPool();
             mainEntityWorld->modelComponents = nullptr;
         }
         if(mainEntityWorld->materialComponents != nullptr)
         {
             mainEntityWorld->materialComponents->ClearItems(true, fast);
-            mainEntityWorld->materialComponents->~GameDataPool();
+            mainEntityWorld->materialComponents->~TiledGameDataPoolsGroup();
             mainEntityWorld->materialComponents = nullptr;
         }
         if(mainEntityWorld->lightComponents != nullptr)
         {
             mainEntityWorld->lightComponents->ClearItems(true, fast);
-            mainEntityWorld->lightComponents->~GameDataPool();
+            mainEntityWorld->lightComponents->~TiledGameDataPool();
             mainEntityWorld->lightComponents = nullptr;
         }
     }
@@ -1545,25 +1545,25 @@ void Game::GameData::DeleteComponentPools()
         if(vfxEntityWorld->entityArchetypePool != nullptr)
         {
             vfxEntityWorld->entityArchetypePool->ClearItems(true, fast);
-            vfxEntityWorld->entityArchetypePool->~TiledGameDataPools();
+            vfxEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
             vfxEntityWorld->entityArchetypePool = nullptr;
         }
         if(vfxEntityWorld->modelComponents != nullptr)
         {
             vfxEntityWorld->modelComponents->ClearItems(true, fast);
-            vfxEntityWorld->modelComponents->~GameDataPool();
+            vfxEntityWorld->modelComponents->~TiledGameDataPool();
             vfxEntityWorld->modelComponents = nullptr;
         }
         if(vfxEntityWorld->materialComponents != nullptr)
         {
             vfxEntityWorld->materialComponents->ClearItems(true, fast);
-            vfxEntityWorld->materialComponents->~GameDataPool();
+            vfxEntityWorld->materialComponents->~TiledGameDataPoolsGroup();
             vfxEntityWorld->materialComponents = nullptr;
         }
         if(vfxEntityWorld->lightComponents != nullptr)
         {
             vfxEntityWorld->lightComponents->ClearItems(true, fast);
-            vfxEntityWorld->lightComponents->~GameDataPool();
+            vfxEntityWorld->lightComponents->~TiledGameDataPool();
             vfxEntityWorld->lightComponents = nullptr;
         }
     }

@@ -217,12 +217,16 @@ std::string util::ToString(const double& number, bool clean)
         return "{ " + std::to_string(number) + " }";
 }
 
-std::string util::BitMaskToString_64u(const uint64_t mask, bool compact)
+std::string util::BitMaskToString_64u(const uint64_t mask, bool clean, bool compact)
 {
+    std::string res;
     if(compact)
-        return std::format("{:#01b}", mask);
+        res = std::format("{:#01b}", mask);
     else
-        return std::format("{:#064b}", mask);
+        res = std::format("{:#064b}", mask);
+    if(!clean)
+      res = "{ "+res+" }";
+    return res;
 }
 
 void util::DebugError(const std::string& details)

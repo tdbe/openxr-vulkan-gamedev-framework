@@ -39,27 +39,34 @@ void GameEntityObject::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromSt
 //    RaiseGameEntityObjectAdded();
 //}
 
-void GameEntityObject::SetName(std::string name)
+void GameEntityObject::SetName(std::string name, uint16_t worldIndex)
 {
-    auto it = GameData::Instance().namedGameObjectIDs.right.find(id);
-    if(it == GameData::Instance().namedGameObjectIDs.right.end())
+    auto& namedIds = GameData::Instance().namedGameObjectIDs;
+    auto it = namedIds[worldIndex].right.find(id);
+    if(it == namedIds[worldIndex].right.end())
     {
-        GameData::Instance().namedGameObjectIDs.insert({name, id});
+        namedIds[worldIndex].insert({name, id});
+        auto resByName = namedIds[worldIndex].left.at(name);
+        auto res = namedIds[worldIndex].right.at(id);
     }
     else
     {
-        auto it = GameData::Instance().namedGameObjectIDs.left.find(GetName());
-        GameData::Instance().namedGameObjectIDs.left.replace_key(it, name);
+        auto it = namedIds[worldIndex].left.find(GetName());
+        namedIds[worldIndex].left.replace_key(it, name);
     }
 }
 
 std::string GameEntityObject::GetName() const
 {
-    auto it = GameData::Instance().namedGameObjectIDs.right.find(id);
-    if(it != GameData::Instance().namedGameObjectIDs.right.end())
-        return GameData::Instance().namedGameObjectIDs.right.at(id);
+    auto it = GameData::Instance().namedGameObjectIDs[id.worldIndex].right.find(id);
+    if(it != GameData::Instance().namedGameObjectIDs[id.worldIndex].right.end())
+    {
+        return GameData::Instance().namedGameObjectIDs[id.worldIndex].right.at(id);
+    }
     else
+    {
         return "EMPTY_NAME_GAME_ENTITY_OBJECT";
+    }
 }
 
 

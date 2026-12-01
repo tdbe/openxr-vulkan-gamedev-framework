@@ -203,15 +203,15 @@ void CLight::SetShaderProperties()
 /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
 void CLight::SetName(std::string name)
 {
-    auto it = GameData::Instance().namedLightComponentIDs.right.find(id);
-    if(it == GameData::Instance().namedLightComponentIDs.right.end())
+    auto it = GameData::Instance().namedLightComponentIDs[id.worldIndex].right.find(id);
+    if(it == GameData::Instance().namedLightComponentIDs[id.worldIndex].right.end())
     {
-        GameData::Instance().namedLightComponentIDs.insert({name, id});
+        GameData::Instance().namedLightComponentIDs[id.worldIndex].insert({name, id});
     }
     else
     {
-        auto it = GameData::Instance().namedLightComponentIDs.left.find(GetName());
-        GameData::Instance().namedLightComponentIDs.left.replace_key(it, name);
+        auto it = GameData::Instance().namedLightComponentIDs[id.worldIndex].left.find(GetName());
+        GameData::Instance().namedLightComponentIDs[id.worldIndex].left.replace_key(it, name);
     }
 }
 
@@ -219,9 +219,9 @@ void CLight::SetName(std::string name)
 /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
 std::string CLight::GetName() const
 {
-    auto it = GameData::Instance().namedLightComponentIDs.right.find(id);
-    if(it != GameData::Instance().namedLightComponentIDs.right.end())
-        return GameData::Instance().namedLightComponentIDs.right.at(id);
+    auto it = GameData::Instance().namedLightComponentIDs[id.worldIndex].right.find(id);
+    if(it != GameData::Instance().namedLightComponentIDs[id.worldIndex].right.end())
+        return GameData::Instance().namedLightComponentIDs[id.worldIndex].right.at(id);
     else
         return "NO_NAME_LIGHT";
 }

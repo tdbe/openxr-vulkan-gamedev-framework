@@ -34,7 +34,7 @@ void WorldObjectsMiscBehaviour::Mechanic_bikeObject(const float gameTime)
     bikeMatr = glm::rotate(bikeMatr, radang, { 0.0f, 1.0f, 0.0f });
     bikeTrans->SetWorldMatrix(bikeMatr);
     
-    auto* testSquid = gameEntityObjects.GetItem(GameData::Instance().namedGameObjectIDs.left.at("testSquid"));
+    auto* testSquid = gameEntityObjects.GetItem(GameData::Instance().namedGameObjectIDs[GameData::Instance().mainEntityWorld->entityArchetypePool->GetWorldIndex()].left.at("testSquid"));
     auto transSquid = testSquid->GetComponentByTypeIndex<CTransform>();
     auto squidLocalPose = transSquid->GetLocalPose();
     squidLocalPose.position.y = 1.6f + glm::sin(radang*3.5f) * 0.2f;
@@ -81,17 +81,17 @@ void WorldObjectsMiscBehaviour::Update(const float deltaTime, const float gameTi
     const Inputspace::InputData &inputData, Inputspace::InputHaptics &inputHaptics)
 {
     Mechanic_bikeObject(gameTime);
-    GameData::Instance().mainEntityWorld->materialComponents->GetItem(textMat)->dynamicUniformData.colorMultiplier = 
+    GameData::Instance().mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(textMat.typeVersion)->GetItem(textMat)->dynamicUniformData.colorMultiplier = 
         RotateMatColor(gameTime, 0.33f);
         // RotateMatColorUnrealistic(gameTime);
-    GameData::Instance().mainEntityWorld->materialComponents->GetItem(logoMat)->dynamicUniformData.colorMultiplier = 
+    GameData::Instance().mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(logoMat.typeVersion)->GetItem(logoMat)->dynamicUniformData.colorMultiplier = 
         RotateMatColor(gameTime, 0.95f);
         // RotateMatColorUnrealistic(gameTime);
-    GameData::Instance().mainEntityWorld->materialComponents->GetItem(handsMat)->dynamicUniformData.colorMultiplier =
+    GameData::Instance().mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(handsMat.typeVersion)->GetItem(handsMat)->dynamicUniformData.colorMultiplier =
         RotateMatColor(gameTime, 0.33f);
         //RotateMatColorUnrealistic(gameTime);
 
-    auto id01 = GameData::Instance().namedGameObjectIDs.left.at("tentacle01");
+    auto id01 = GameData::Instance().namedGameObjectIDs[GameData::Instance().mainEntityWorld->entityArchetypePool->GetWorldIndex()].left.at("tentacle01");
     for (int i = 1; i < 7; i++)
     {
         // float rotationStep = i * 45.0f - 30.0f;

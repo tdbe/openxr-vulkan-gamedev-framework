@@ -5,23 +5,23 @@ using namespace Game;
 
 void CMaterial::SetName(std::string name)
 {
-    auto it = GameData::Instance().namedMaterialComponentIDs.right.find(id);
-    if(it == GameData::Instance().namedMaterialComponentIDs.right.end())
+    auto it = GameData::Instance().namedMaterialComponentIDs[id.worldIndex].right.find(id);
+    if(it == GameData::Instance().namedMaterialComponentIDs[id.worldIndex].right.end())
     {
-        GameData::Instance().namedMaterialComponentIDs.insert({name, id});
+        GameData::Instance().namedMaterialComponentIDs[id.worldIndex].insert({name, id});
     }
     else
     {
-        auto it = GameData::Instance().namedMaterialComponentIDs.left.find(GetName());
-        GameData::Instance().namedMaterialComponentIDs.left.replace_key(it, name);
+        auto it = GameData::Instance().namedMaterialComponentIDs[id.worldIndex].left.find(GetName());
+        GameData::Instance().namedMaterialComponentIDs[id.worldIndex].left.replace_key(it, name);
     }
 }
 
 std::string CMaterial::GetName() const
 {
-    auto it = GameData::Instance().namedMaterialComponentIDs.right.find(id);
-    if(it != GameData::Instance().namedMaterialComponentIDs.right.end())
-        return GameData::Instance().namedMaterialComponentIDs.right.at(id);
+    auto it = GameData::Instance().namedMaterialComponentIDs[id.worldIndex].right.find(id);
+    if(it != GameData::Instance().namedMaterialComponentIDs[id.worldIndex].right.end())
+        return GameData::Instance().namedMaterialComponentIDs[id.worldIndex].right.at(id);
     else
         return "NO_NAME_MATERIAL";
 }

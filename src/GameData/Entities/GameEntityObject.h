@@ -31,7 +31,7 @@ namespace Game
         }
 #pragma endregion Events
         /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
-        void SetName(std::string name);
+        void SetName(std::string name, uint16_t worldId);
         /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
         std::string GetName() const;
 

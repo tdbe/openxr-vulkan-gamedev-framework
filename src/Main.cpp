@@ -158,27 +158,27 @@ int main()
     std::vector<GameBehaviour*> gameBehaviours = {
         // [tdbe] must be first because it moves everything
         new LocomotionBehaviour(*gameData.playerObjects[0], 
-                                gameData.namedGameObjectIDs.left.at("floorGrid"),
-                                gameData.namedGameObjectIDs.left.at("ceilingGrid"), 
-                                gameData.namedGameObjectIDs.left.at("icosphereSkybox_world"),
-                                gameData.namedGameObjectIDs.left.at("icosphereSkybox_chaperone"),
-                                gameData.namedMaterialComponentIDs.left.at("handsMaterialComp"), 
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("floorGrid"),
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("ceilingGrid"), 
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("icosphereSkybox_world"),
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("icosphereSkybox_chaperone"),
+                                gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("handsMaterialComp"), 
                                 1.0f, 
                                 3.1f, 
                                 1),
         new HandsBehaviour(*gameData.playerObjects[0],
                             // [tdbe] the "player inventory":
-                            gameData.namedGameObjectIDs.left.at("sudaBeam01"),
-                            gameData.namedGameObjectIDs.left.at("handLight01"), 
-                            gameData.namedGameObjectIDs.left.at("sudaBeam02"),
-                            gameData.namedGameObjectIDs.left.at("handLight02")
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("sudaBeam01"),
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("handLight01"), 
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("sudaBeam02"),
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("handLight02")
                             ),
         //new InputTesterBehaviour(),
-        new WorldObjectsMiscBehaviour(gameData.namedGameObjectIDs.left.at("bike"), 
-                                      gameData.namedGameObjectIDs.left.at("bikeLight"),
-                                      gameData.namedMaterialComponentIDs.left.at("textMaterialComp"),
-                                      gameData.namedMaterialComponentIDs.left.at("logoMaterialComp"),
-                                      gameData.namedMaterialComponentIDs.left.at("handsMaterialComp"))
+        new WorldObjectsMiscBehaviour(gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("bike"), 
+                                      gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("bikeLight"),
+                                      gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("textMaterialComp"),
+                                      gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("logoMaterialComp"),
+                                      gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("handsMaterialComp"))
     };
 
     bool highQualityMirrorView = true;// [tdbe] made the mirror view the same size and aspect ratio as the headset, scaled down if it doesn't fit your monitor.
