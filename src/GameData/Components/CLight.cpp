@@ -27,7 +27,7 @@ void CLight::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 {
     #ifdef DEBUG_VERBOSE
     if(!unsafe)
-        util::DebugLog("[Component][CLight]\t clearing this item: " + this->id.PrintGlobalUID());
+        util::DebugLog("[Component][CLight]\t clearing this item: " + this->id.PrintGlobalUidToString());
     #endif
     GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
     shaderMatrix = glm::mat4(1.0f);
@@ -191,9 +191,9 @@ void CLight::SetShaderProperties()
     shaderMatrix[2] = shapeVec0;
     shaderMatrix[3] = shapeVec1;
     /*
-    util::DebugLog("##CLight [IsVisible: " + util::ToString(IsVisible()) + "][MyId: " + id.PrintGlobalUID() + "][Owners: " +
+    util::DebugLog("##CLight [IsVisible: " + util::ToString(IsVisible()) + "][MyId: " + id.PrintGlobalUidToString() + "][Owners: " +
                    util::ToString(GetOwnerIDs().size()) +
-                   "][Owner0: " + GetOwnerIDs().front().PrintGlobalUID() +
+                   "][Owner0: " + GetOwnerIDs().front().PrintGlobalUidToString() +
                    "; name: " + static_cast<GameEntityObject*>(GameData::Instance().GetEntity(GetOwnerIDs().front()))->GetName() +
                    "] scale: " + util::ToString(scale) +
                    " -- matrix: " + util::ToString(worldMatrix) + "; shaderMatrix: "+util::ToString(shaderMatrix));

@@ -27,7 +27,7 @@ void GameEntityObject::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromSt
 {
     #ifdef DEBUG_VERBOSE
     if(!unsafe)
-        util::DebugLog("[GameEntityObject]\t clearing this item: " + GetName() + "; id: " + id.PrintGlobalUID());
+        util::DebugLog("[GameEntityObject]\t clearing this item: " + GetName() + "; id: " + id.PrintGlobalUidToString());
     #endif
     RaiseGameEntityObjectRemoved();
     GameEntity::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);

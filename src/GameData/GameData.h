@@ -104,19 +104,19 @@ namespace Game
           #pragma region Entities and Unique Components
             /// [tdbe] <see cref="GameEntity"/> or <see cref="GameEntityObject"/>: entities with ids and versions ((weak) "references"); and know their components. 
             /// plus the derived GameEntityObject has other little conveniences like events (and name fetching if it's scriptable). Entities and components have ids and versions ((weak) "references"); and know their owner(s).
-            /// [tdbe] NOTE: The easiest way is for us to pre-allocate the <see cref="TiledGameDataPools"/> with all possible Components (and Attributes) for any world (we don't do code generation / just in time / any time accounting work). 
+            /// [tdbe] NOTE: The easiest way is for us to pre-allocate the <see cref="TiledGameDataPoolsTable"/> with all possible Components (and Attributes) for any world (we don't do code generation / just in time / any time accounting work). 
             /// So "Entity doesn't have component x" means that component slot is a Free version (and the Entity's archetype mask doesn't contain it) (we could even leave the whole tiled component subvector null in the pool but there is a small max number of components possible (e.g. 64), and, when tiled/chunked, these data structures are small enough to all fit in cpu cache).
-            /// So we have "different archetypes per pool per world", and can also change the archetype of the <see cref="TiledGameDataPools"/> during play time.
+            /// So we have "different archetypes per pool per world", and can also change the archetype of the <see cref="TiledGameDataPoolsTable"/> during play time.
             /// Importantly we're also able to store an array of <see cref="GameWorld"/>'s. (as opposed to a game worlds tuple, dependent on compile time constants, with variadic types for the archetyped pool, but it's not very useful or usable.)
             /// [tdbe] Note: <see cref="CBounds"/> (AABB) - technically is created per model, and is free (empty) if you don't have a model, but it's stored per entity and editable.
-            TiledGameDataPools<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>* 
+            TiledGameDataPoolsTable<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>* 
             entityArchetypePool = nullptr;// TODO: you need to remember to add to TypeUIDs and to this template, every new component or attribute manually.
           #pragma endregion Entities And Unique Components
             
           #pragma region Shared Components
             /// [tdbe] entities with ids and versions ((weak) "references"); and know their owner(s).
             /// multiple Models can use the same MeshData; we load the meshData into models
-            GameDataPool<CModel>* modelComponents = nullptr;
+            TiledGameDataPool<CModel>* modelComponents = nullptr;
             /// [tdbe] components with ids and versions ((weak) "references"); and know their owner(s).
             /// We have global, per mesh, and per material data, all found in these Materials. The data modifies the
             /// vulkan descriptor or pipeline used if you change a corresponding property.
@@ -127,7 +127,7 @@ namespace Game
           #pragma region Sparse Components  
             /// [tdbe] components with ids and versions ((weak) "references"); and know their owner(s).
             /// [tdbe] The first light is directional (the main directional light)
-            GameDataPool<CLight>* lightComponents = nullptr;
+            TiledGameDataPool<CLight>* lightComponents = nullptr;
           #pragma endregion Sparse Components
           
           #pragma region Buffer Components  

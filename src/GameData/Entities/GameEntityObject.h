@@ -40,7 +40,7 @@ namespace Game
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override;
         //virtual void NotifyItemVersionChanged() override;
 
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember you can add components.
         GameEntityObject(GameDataId::ID id = {},
                          void (*runExtensions)(GameEntityObject* owner) = nullptr);
