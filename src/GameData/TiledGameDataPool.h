@@ -1,5 +1,9 @@
 #pragma once
 #include <vector>
+#include <stack>
+#include <atomic>
+#include <mutex>
+#include <memory>
 
 #include "../Utils/Util.h"
 #include "GameDataId.h"
@@ -119,75 +123,67 @@ namespace Game
             }
         };
         /// [tdbe] Reserve the first valid item marked as free, if no free items available, returns nullptr.
-        /// Note: the pointer might in the future might point to a reused or other free item. 
-        /// So use handles (IDs) instead of pool pointers, <see cref="GameDataId::IsCleared"/>.
-        /// <param name="skipThisManyFreeSlots"> For advanced use e.g. you want to leave some free contiguous 
-        /// space to place similar T items together later e.g. materials of the same type of pipeline.</param>
-        T* GetFreeItem(const uint32_t skipThisManyFreeSlots = 0)
+        /// Note: the pointer might in the future point to a reused or other free item. 
+        /// So use handles (IDs) instead of pool pointers, <see cref="GameDataId::IsCleared"/>. 
+        /// <param name="manualTargetTile"> When >= 0, allocate from exactly this tile/chunk. Returns nullptr if that tile is full.</param>
+        T* GetFreeItem(const int32_t manualTargetTile = -1)
         {
-            GameDataId::ID id = {};
-            SpotInPool status = GetFirstFree(id, skipThisManyFreeSlots);
+            GameDataId::ID* id = nullptr;
+            SpotInPool status = GetFirstFree(id, manualTargetTile);
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[GameDataPool][GetFreeItem<" + topTypeStr + ">]\t "+id.PrintGlobalUID());
+            if(id != nullptr)
+                util::DebugLog("[GameDataPool][GetFreeItem<" + topTypeStr + ">]\t "+id->PrintGlobalUidToString());
             #endif
             if (status == SpotInPool::FAIL)
             {
                 util::DebugError("[GameDataPool][GetFreeItem<" + topTypeStr +
-                                ">]\t Somehow fetched a SpotInPool::FAIL?");
+                                ">]\t No free slot (SpotInPool::FAIL). Pool full, or the forced tile is full?");
                 return nullptr;
             }
-            else if (status == SpotInPool::UNINITIALIZED)
+            else if (id == nullptr)
             {
                 util::DebugError("[GameDataPool][GetFreeItem<" + topTypeStr +
-                                ">]\t Somehow fetched a SpotInPool::UNINITIALIZED.");
-                return nullptr;
-            }
-            else if (status == SpotInPool::UNINITIALIZED)
-            {
-                #ifdef DEBUG_VERBOSE
-                util::DebugLog("[GameDataPool][GetFreeItem<" + topTypeStr +
-                                ">]\t Fetched a SpotInPool::UNINITIALIZED.");
-                #endif
+                                ">]\t No free slot (id == nullptr). Pool full, or the forced tile is full?");
                 return nullptr;
             }
 
-            items[id.chunkIndex][id.indexInChunk]->NotifyItemVersionChanged();
-            return items[id.chunkIndex][id.indexInChunk];
+            return items[id->chunkIndex][id->indexInChunk];
         };
 
-        /// [tdbe] Marks the pool item as empty without clearing memory, and update <see cref="firstEmptyIndex"/> and <see cref="maxUsedIndex"/>.
-        /// We also notify the item to reset its members. 
-        /// And to clear any cached ids to itself, which although lightweight, is less efficient / cache coherent. 
-        /// (But if you set <param name="unsafe"/> to false, it won't clear anything cross-buffer, e.g. won't access its components or owners.)
+        /// [tdbe] Marks the pool item as empty without clearing memory, and returns its slot to that tile's free stack.
+        /// ECS Note: only call this via an ECB unless you're sure no threads are still accessing anything this is writing. 
+        /// Depending on dependencies and the implementation of <see cref="NotifyItemCleared"/> it can be dangerous. The plan is that 
+        /// every target of <see cref="NotifyItemCleared"/> queues its own ECB operation if it can't be done immediately.
+        /// <param name="unsafe"/> can be used to steer the flow (e.g. signal to not touch dependencies) but I should TODO: deprecate it.
         void ClearItem(T* item, const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
         {
             GameDataId* gid = static_cast<GameDataId*>(item);
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[GameDataPool][ClearItem<" + topTypeStr + ">]\t "+item->id.PrintGlobalUID());
+            util::DebugLog("[GameDataPool][ClearItem<" + topTypeStr + ">]\t "+item->id.PrintGlobalUidToString());
             #endif
             if (!IsIdValidItem(gid->id))
             {
-                util::DebugError("[GameDataPool][ClearItem<" + topTypeStr +">]\t There's a mistake: you're trying to clear id \"" +
-                                gid->id.PrintGlobalUID()
-                                + "\", which is already empty! This should never happen!");
-            }
-            else
-            {
-                if (firstEmptyIndex > (uint32_t)gid->id.indexInChunk + gid->id.chunkIndex * tileSize)
-                    firstEmptyIndex = gid->id.indexInChunk + gid->id.chunkIndex * tileSize;
-
-                if (maxUsedIndex < (uint32_t)gid->id.indexInChunk + gid->id.chunkIndex * tileSize)
-                    maxUsedIndex = gid->id.indexInChunk + gid->id.chunkIndex * tileSize;
+                util::DebugError("[GameDataPool][ClearItem<" + topTypeStr +">]\t There's a mistake: you're trying to clear a wrong id \"" +
+                                gid->id.PrintGlobalUidToString()
+                                + "\"! This should never happen!");
             }
 
             gid->NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
             validSize--;
+
+            // [tdbe] Pushing back to the tile's free stack only after the NotifyItemCleared and counter updates.
+            // Worst case another thread skips a slot that is just about to free up (can happen when not using the ECB),
+            {
+                std::lock_guard<std::mutex> lock(*tileLocks[gid->id.chunkIndex]);
+                freeIndices[gid->id.chunkIndex].push(gid->id.indexInChunk);
+            }
         };
 
-        /// [tdbe] Marks the pool items as empty without clearing memory, and updates <see cref="firstEmptyIndex"/> and <see cref="maxUsedIndex"/>.
-        /// We also notify each item to reset its members. 
-        /// And to clear any cached ids to itself, which although lightweight, is less efficient / cache coherent. 
-        /// (But if you set <param name="unsafe"/> to true, it won't clear any slow cross-buffer stuff, e.g. won't update its components or owners.)
+        /// [tdbe] Marks the pool items as empty without clearing memory, rebuilds every tile's free stack, and resets <see cref="nextFreshTile"/> and <see cref="maxUsedIndex"/>.
+        /// ECS Note: only call this via an ECB unless you're sure no threads are still accessing anything this is writing. 
+        /// Depending on dependencies and the implementation of <see cref="NotifyItemCleared"/> it can be dangerous. The plan is that 
+        /// every target of <see cref="NotifyItemCleared"/> queues its own ECB operation if it can't be done immediately.
+        /// <param name="unsafe"/> can be used to steer the flow (e.g. signal to not touch dependencies) but I should TODO: deprecate it.
         void ClearItems(const bool alsoDestroy = false, const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
         {
             if (items.empty()) return;
@@ -199,12 +195,13 @@ namespace Game
                 util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Also unsafe: "+util::ToString(unsafe)+"; items you clear now won't automatically clear their owner(s) and/or children's owner(s) (from other pools) (or \"dangling\" children). So you can clear them yourself after this in a more efficient / cache coherent pass.");
             if (clearDataLoadedFromStorage)
                 util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Also clearDataLoadedFromStorage: "+util::ToString(clearDataLoadedFromStorage)+"; for example a model will delete the serialized mesh data, or a texture its image. You don't want this unless you're not using it again in the currently loaded game world.");
-            uint32_t max = maxUsedIndex + 1;
+            const uint32_t maxUsed = maxUsedIndex.load();
+            uint32_t max = maxUsed + 1;
 
-            if (items.size() * tileSize <= maxUsedIndex)
+            if (items.size() * tileSize <= maxUsed)
             {
                 util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Clearing anyway, but items.size() * tileSize: \"" +
-                               util::ToString(items.size() * tileSize) + "\" <= maxUsedIndex: \"" + util::ToString(maxUsedIndex) +"\"!? Did you resize the pool?");
+                               util::ToString(items.size() * tileSize) + "\" <= maxUsedIndex: \"" + util::ToString(maxUsed) +"\"!? Did you resize the pool?");
                 max = (uint32_t)items.size() * tileSize;
             }
             for (uint32_t i = 0; i < max; i++)
@@ -224,27 +221,36 @@ namespace Game
                     #ifdef DEBUG_VERBOSE
                     if (alsoDestroy)
                         util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr +
-                                        ">]\t Delete item only: already marked as cleared/unused in pool: " + gid->id.PrintGlobalUID() + ".");
+                                        ">]\t Delete item only: already marked as cleared/unused in pool: " + gid->id.PrintGlobalUidToString() + ".");
                     else
                         util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr +
-                                        ">]\t Skipping already marked as cleared/unused in pool: " + gid->id.PrintGlobalUID() + ".");
+                                        ">]\t Skipping already marked as cleared/unused in pool: " + gid->id.PrintGlobalUidToString() + ".");
                     #endif
                 }
             }
 
-            firstEmptyIndex = 0;
+            // [tdbe] Rebuild every tile's free index stack, future pops would come out left-to-right (if not for random fragmentation)
+            for (uint32_t t = 0; t < tileCount; t++)
+            {
+                std::lock_guard<std::mutex> lock(*tileLocks[t]);
+                while(!freeIndices[t].empty())
+                    freeIndices[t].pop();
+                for (int32_t i = (int32_t)tileSize - 1; i >= 0; i--)
+                    freeIndices[t].push((uint32_t)i);
+            }
+            nextFreshTile = 0;
             maxUsedIndex = 0;
             validSize = 0;
 
             if (alsoDestroy)
-                delete this;
+                delete this;//[tdbe] the destructor deletes individual items but we should refactor because we're iterating twice
         };
 
         TiledGameDataPool(const uint16_t tileSize, const uint32_t maxPossiblePoolSize, const int16_t worldIndex = 0, uint64_t const typeUID = 0u, uint16_t const typeVersion = 0u)
         : tileSize(tileSize), maxPossiblePoolSize(maxPossiblePoolSize), worldIndex(worldIndex), typeUID(typeUID), typeVersion(typeVersion)
         {
             this->maxUsedIndex = 0;
-            this->firstEmptyIndex = 0;
+            this->nextFreshTile = 0;
             this->currentVersion = GameDataId::FREE;
             this->topTypeStr = typeid(T).name();
             
@@ -263,15 +269,28 @@ namespace Game
                     GameDataId* gid = static_cast<GameDataId*>(items[tileIdx][i]);
                     gid->id.worldIndex = worldIndex;
                     gid->id.typeUID = typeUID;
+                    gid->id.typeVersion = typeVersion;
                     gid->id.chunkIndex = tileIdx;
                     gid->id.indexInChunk = i;
                     gid->id.version = GameDataId::FREE;
-                    gid->id.typeIndex = std::type_index(typeid(T));
                 }
             }
+
+            // [tdbe] Per-tile free index stacks, per-tile write locks
+            freeIndices.resize(tileCount);
+            tileLocks.resize(tileCount);
+            for (uint32_t t = 0; t < tileCount; t++)
+                tileLocks[t] = std::make_unique<std::mutex>();
+            // future pops would come out left-to-right (if not for random fragmentation)
+            for (uint32_t t = 0; t < tileCount; t++)
+            {
+                for (int32_t i = (int32_t)tileSize - 1; i >= 0; i--)
+                    freeIndices[t].push((uint32_t)i);
+            }
+
             util::DebugLog("\n[GameDataPool][Constructed<" + topTypeStr + ">] maxPossiblePoolSize: \"" + 
                             util::ToString(maxPossiblePoolSize) + "\", world: " + util::ToString(worldIndex) + ", typeUID: \"" + util::ToString(typeUID) + "_" + topTypeStr +
-                            "\", firstEmptyIndex: " + util::ToString(firstEmptyIndex) +", T: " +
+                            "\", typeVersion: " + util::ToString(typeVersion) + ", nextFreshTile: " + util::ToString(nextFreshTile.load()) +", T: " +
                             typeid(T).name() + ", tiles: " + util::ToString(tileCount) + ", tileSize: " + util::ToString(tileSize) + ", items.size(): "+util::ToString(items.size()));
         };
 
@@ -310,145 +329,136 @@ namespace Game
       private:
         /// [tdbe] this marks the end of the used items so we don't have to iterate past it.
         /// Guarantees there are no used items after it (but there may be unused items before it)
-        uint32_t maxUsedIndex = 0;
+        /// It's never cleared unless you clear the whole pool.
+        std::atomic<uint32_t> maxUsedIndex{ 0 };
         /// [tdbe] 1 means no split. Splits the pool into "chunks" of fixed element count size.
-        uint32_t tileSize = 1u;// 128 is a good average case number to flexibly fit in cache with any contents and amongst everything else.
+        uint32_t tileSize = 1u;
         uint32_t tileCount = 0u;
         
         enum SpotInPool
         {
             FAIL = 0,// depends on context; couldn't get a spot; could be full.
-            UNINITIALIZED,// could be we reserved the space but didn't emplace/construct. E.g. in case we allowed that to happen in the constructor.
             USED,
-            FREE
+            FREE,
+            FREE_TO_USED,
+            USED_TO_FREE
         };
         /// [tdbe] a Version is a number of how many items were ever created in total in this <see cref="GameDataPool"/>
-        /// it is the latest (largest) <see cref="GameDataId.version"/> and ensures the <see cref="GameDataId"/>'s
-        /// are unique.
+        /// it is the latest (largest) <see cref="GameDataId.version"/> and ensures the <see cref="GameDataId"/>'s are unique.
         /// [tdbe] note: a newly allocated pool will still have incremental versions across positions e.g. items[0].v == 1, items[1].v == 2 etc. (instead of 0 and 0)
-        uint32_t currentVersion = 0u;
+        std::atomic<uint32_t> currentVersion{ 0u };
         /// [tdbe] max size of the array, unless you declare it with a smaller size.
         uint32_t maxPossiblePoolSize = std::numeric_limits<uint32_t>::max();
-        /// [tdbe] item in the array (global across all tiles) that is empty or is marked as empty as far as we're concerned
-        uint32_t firstEmptyIndex = 0u;
+        /// [tdbe] The frontier tile in the automatic left-to-right scan. The pool (can be fragmented and) can be assigned to manually at any tile 
+        /// so it's not a source of truth.
+        /// Wraps back to 0 if it hits the end, so the left-to-right sweep can continue seeking for free spots. 
+        std::atomic<uint32_t> nextFreshTile{ 0u };
+        /// [tdbe] Per-tile stacks of indexes of items that are FREE (the thread-safe source of truth).
+        std::vector<std::stack<uint32_t>> freeIndices;
+        /// [tdbe] Per tile write-locks.
+        std::vector<std::unique_ptr<std::mutex>> tileLocks;
         uint64_t typeUID = 0u;
-        int worldIndex = 0;
+        /// [tdbe] in case we have multiple pools of the exact same type(s), or if we swap pools of the same type(s)
+        uint16_t typeVersion = 0;
+        /// [tdbe] index of which "game world" this pool and its items belong to
+        int16_t worldIndex = 0;
         std::string topTypeStr = "T";
-        uint32_t validSize = 0u;
+        /// [tdbe] how many valid (in use) items are there in total.
+        std::atomic<uint32_t> validSize{ 0u };
 
-        bool ScanForNextEmptyIndex(const uint32_t startFrom = 0)
+        static void AtomicMax(std::atomic<uint32_t>& target, const uint32_t value)
         {
-            if (currentVersion <= startFrom)
-            {
-                firstEmptyIndex = startFrom;
-                return true;
-            }
-
-            for (uint32_t i = startFrom; i < maxPossiblePoolSize; i++)
-            {
-                uint32_t tileIndex = (uint32_t)((double)i / (double)tileSize);
-                uint32_t indexInTile = i % tileSize;
-                if (items[tileIndex][indexInTile]->id.IsCleared())
-                {
-                    
-                    firstEmptyIndex = i;
-                    return true;
-                }
-            }
-
-            for (uint32_t i = 0; i < startFrom; i++)
-            {
-                uint32_t tileIndex = (uint32_t)((double)i / (double)tileSize);
-                uint32_t indexInTile = i % tileSize;
-                if (items[tileIndex][indexInTile]->id.IsCleared())
-                {
-                    firstEmptyIndex = i;
-                    return true;
-                }
-            }
-
-            firstEmptyIndex = maxPossiblePoolSize;
-            return false;
+            uint32_t prev = target.load();
+            while (value > prev && !target.compare_exchange_weak(prev, value)) { }
         };
 
-        /// [tdbe] Get a new item ID set in the next available free slot in our items vector, and update <see
-        /// cref="firstEmptyIndex"/> and <see cref="maxUsedIndex"/>. You must emplace the item yourself.
-        SpotInPool GetFirstFree(GameDataId::ID& itemId, const uint32_t skipThisManyFreeSlots = 0)
+        /// [tdbe] Pop one index from a tile's free stack, locked to the tile's mutex.
+        /// Returns fail if tile is full.
+        SpotInPool TryClaimInTile(GameDataId::ID* &itemId, const uint32_t tile)
         {
-            SpotInPool success;
-            uint32_t firstEmptyIndexPlus = skipThisManyFreeSlots + firstEmptyIndex;
-            if (firstEmptyIndexPlus == maxPossiblePoolSize)
+            uint32_t myIndexInTile = 0;
             {
-                util::DebugLog("[GameDataPool][GetFirstFree<" + topTypeStr + ">]\t firstEmptyIndexPlus: \"" + util::ToString(firstEmptyIndexPlus) +
-                               "\", == maxPossiblePoolSize! This pool is full!");
-                success = SpotInPool::FAIL;
-                itemId = {};
-                return success;
-            }
-            uint32_t tileIndex = (uint32_t)((double)firstEmptyIndexPlus / (double)tileSize);
-            uint32_t indexInTile = firstEmptyIndexPlus % tileSize;
-            // [tdbe] reserved to capacity() but not yet constructed at the current index.
-            if (items.size() <= tileIndex || items[tileIndex].size() <= indexInTile || items[tileIndex][indexInTile] == nullptr)
-            {
-                success = SpotInPool::UNINITIALIZED;
-                itemId.version = ++currentVersion;
-                validSize++;
-                itemId.indexInChunk = tileIndex;
-                itemId.typeUID = typeUID;
-                itemId.worldIndex = worldIndex;
-                itemId.chunkIndex = tileIndex;
-                itemId.typeIndex = std::type_index(typeid(T));
-                if (maxUsedIndex < firstEmptyIndexPlus)
-                    maxUsedIndex = firstEmptyIndexPlus;
-                util::DebugLog("[GameDataPool][GetFirstFree<" + topTypeStr + ">]\t firstEmptyIndexPlus: \"" + util::ToString(firstEmptyIndexPlus) +
-                               "\", BUT the vector('s item) is not yet constructed at the current index ["+util::ToString(tileIndex)+"]["+util::ToString(indexInTile)+"], items.size(): "+util::ToString(items.size()));
-            }
-            else
-            {
-                if (items[tileIndex][indexInTile]->id.version != GameDataId::FREE)
-                {
-                    success = SpotInPool::USED;
-                    itemId = {};
-                    if (skipThisManyFreeSlots != 0)
-                        util::DebugError("[GameDataPool][GetFirstFree<" + topTypeStr +
-                                         ">]\t the version of firstEmptyIndexPlus: " + util::ToString(firstEmptyIndexPlus) +
-                                         ", with id \"" + items[tileIndex][indexInTile]->id.PrintGlobalUID() +
-                                         "\", was not empty! This should never happen!");
-                }
-                else
-                {
-                    success = SpotInPool::FREE;
-                    items[tileIndex][indexInTile]->id.version = ++currentVersion;
-                    validSize++;
-                    if (maxUsedIndex < firstEmptyIndexPlus)
-                        maxUsedIndex = firstEmptyIndexPlus;
-                    itemId = items[tileIndex][indexInTile]->id;
-                    #ifdef DEBUG_VERBOSE
-                    util::DebugLog("[GameDataPool][GetFirstFree<" + topTypeStr + ">]\t Found free item at index: " + util::ToString(firstEmptyIndexPlus) + ", with id: " + itemId.PrintGlobalUID() +
-                                   ", validSize: " + util::ToString(validSize) + ", currentVersion: " + util::ToString(currentVersion));
-                    #endif
-                }
+                std::lock_guard<std::mutex> lock(*tileLocks[tile]);
+                if (freeIndices[tile].empty())
+                    return SpotInPool::FAIL;
+                myIndexInTile = freeIndices[tile].top();
+                freeIndices[tile].pop();
             }
 
-            if ((success == SpotInPool::FREE || success == SpotInPool::UNINITIALIZED))// && skipThisManyFreeSlots == 0
-                ScanForNextEmptyIndex(firstEmptyIndexPlus + 1);// firstEmptyIndex
+            itemId = &(static_cast<GameDataId*>(items[tile][myIndexInTile])->id);
+            // [tdbe] these are per pool atomics)
+            itemId->version = ++currentVersion;// accumulation only
+            AtomicMax(maxUsedIndex, tile * tileSize + myIndexInTile);// accumulation only
+            validSize++;// reduced when clearing an item
 
-            return success;
+            #ifdef DEBUG_VERBOSE
+            util::DebugLog("[GameDataPool][TryClaimInTile<" + topTypeStr + ">]\t Claimed tile: " + util::ToString(tile) + ", indexInTile: " + util::ToString(myIndexInTile) +
+                           ", with id: " + itemId->PrintGlobalUidToString() + ", validSize: " + util::ToString(validSize) + ", currentVersion: " + util::ToString(currentVersion));
+            #endif
+            return SpotInPool::FREE_TO_USED;
+        };
+
+        /// [tdbe] Claim the next free slot from a tile's free index stack.
+        /// We want to prefer fetching roughly left-to-right via <see cref="nextFreshTile"/> (plus wrap-around) unless you 
+        /// specify the tiles e.g. via ECB / thread distribution.
+        /// You can't control the order inside each tile by design. It's thread safe but meant to be used with ECB.
+        /// <param name="manualTargetTile"> Attempt to fetch from this tile. Fails if tile is full.</param>
+        SpotInPool GetFirstFree(GameDataId::ID* &itemId, const int32_t manualTargetTile = -1)
+        {
+            if (tileCount == 0u || freeIndices.empty())
+            {
+                util::DebugLog("[GameDataPool][GetFirstFree<" + topTypeStr + ">]\t This pool is full! tileCount: "+util::ToString(tileCount));
+                return SpotInPool::FAIL;
+            }
+
+            if (manualTargetTile > -1)
+            {
+                return TryClaimInTile(itemId, manualTargetTile);
+            }
+
+            // [tdbe] search for a spot in a slot left-to-right (wrapping once).
+            uint32_t startTile = nextFreshTile.load();
+            uint32_t tile = startTile;
+            bool wrappedAround = false;
+            while (tile <= tileCount+1)
+            {
+                if(tile == tileCount && !wrappedAround)
+                {
+                    tile = 0;
+                    wrappedAround = true;
+                }
+                
+                if(tile == startTile && wrappedAround)
+                    return SpotInPool::FAIL;
+                    
+                if (!freeIndices[tile].empty())
+                {
+                    SpotInPool result = TryClaimInTile(itemId, tile);
+                    if(result != SpotInPool::FAIL)
+                    {
+                        AtomicMax(nextFreshTile, tile);
+                        return result;
+                    }
+                }
+                tile++;
+            }
+
+            return SpotInPool::FAIL;
         };
 
         bool IsIdValidItem(const GameDataId::ID id) const
         {
-            uint32_t tileIndex = (uint32_t)((double)id.indexInChunk / (double)tileSize);
-            uint32_t indexInTile = id.indexInChunk % tileSize;
-            if (items.size() <= tileIndex || 
-                items[tileIndex].size() <= indexInTile)
+
+            if (items.size() <= id.chunkIndex || id.chunkIndex < 0 ||
+                items[id.chunkIndex].size() <= id.indexInChunk || id.indexInChunk < 0)
             {
+                util::DebugError("[GameDataPool][IsIdValidItem<" + topTypeStr + ">]\t ID out of bounds! "+id.PrintGlobalUidToString());
                 return false;
             }
 
             if (id.version == GameDataId::FREE)
             {
-                util::DebugLog("[GameDataPool][GetItem<" + topTypeStr + ">]\t the version of id \"" + id.PrintGlobalUID() +
+                util::DebugLog("[GameDataPool][IsIdValidItem<" + topTypeStr + ">]\t the version of id \"" + id.PrintGlobalUidToString() +
                                "\", is " + util::ToString(GameDataId::FREE) + " (expired or never used).");
                 return false;
             }
