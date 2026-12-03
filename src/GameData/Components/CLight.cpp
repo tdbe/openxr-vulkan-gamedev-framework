@@ -21,21 +21,18 @@ GameEntity* CLight::GetOwner() const
     return found;
 }
 
+/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+/// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
 void CLight::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 {
     #ifdef DEBUG_VERBOSE
     if(!unsafe)
-        util::DebugLog("[Component][CLight]\t clearing this item: " + this->id.PrintGlobalUID());
+        util::DebugLog("[Component][CLight]\t clearing this item: " + this->id.PrintGlobalUidToString());
     #endif
     GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
     shaderMatrix = glm::mat4(1.0f);
     colorAndIntensity = glm::vec4(1.0f);
     isVisible = true;// [tdbe] don't worry, items with empty versions don't get rendered
-}
-
-void CLight::NotifyItemVersionChanged()
-{
-    GameComponent::NotifyItemVersionChanged();
 }
 
 glm::mat4 CLight::GetOwnerTransformWorldMatrix()
@@ -194,9 +191,9 @@ void CLight::SetShaderProperties()
     shaderMatrix[2] = shapeVec0;
     shaderMatrix[3] = shapeVec1;
     /*
-    util::DebugLog("##CLight [IsVisible: " + util::ToString(IsVisible()) + "][MyId: " + id.PrintGlobalUID() + "][Owners: " +
+    util::DebugLog("##CLight [IsVisible: " + util::ToString(IsVisible()) + "][MyId: " + id.PrintGlobalUidToString() + "][Owners: " +
                    util::ToString(GetOwnerIDs().size()) +
-                   "][Owner0: " + GetOwnerIDs().front().PrintGlobalUID() +
+                   "][Owner0: " + GetOwnerIDs().front().PrintGlobalUidToString() +
                    "; name: " + static_cast<GameEntityObject*>(GameData::Instance().GetEntity(GetOwnerIDs().front()))->GetName() +
                    "] scale: " + util::ToString(scale) +
                    " -- matrix: " + util::ToString(worldMatrix) + "; shaderMatrix: "+util::ToString(shaderMatrix));
@@ -206,15 +203,15 @@ void CLight::SetShaderProperties()
 /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
 void CLight::SetName(std::string name)
 {
-    auto it = GameData::Instance().namedLightComponentIDs.right.find(id);
-    if(it == GameData::Instance().namedLightComponentIDs.right.end())
+    auto it = GameData::Instance().namedLightComponentIDs[id.worldIndex].right.find(id);
+    if(it == GameData::Instance().namedLightComponentIDs[id.worldIndex].right.end())
     {
-        GameData::Instance().namedLightComponentIDs.insert({name, id});
+        GameData::Instance().namedLightComponentIDs[id.worldIndex].insert({name, id});
     }
     else
     {
-        auto it = GameData::Instance().namedLightComponentIDs.left.find(GetName());
-        GameData::Instance().namedLightComponentIDs.left.replace_key(it, name);
+        auto it = GameData::Instance().namedLightComponentIDs[id.worldIndex].left.find(GetName());
+        GameData::Instance().namedLightComponentIDs[id.worldIndex].left.replace_key(it, name);
     }
 }
 
@@ -222,9 +219,9 @@ void CLight::SetName(std::string name)
 /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
 std::string CLight::GetName() const
 {
-    auto it = GameData::Instance().namedLightComponentIDs.right.find(id);
-    if(it != GameData::Instance().namedLightComponentIDs.right.end())
-        return GameData::Instance().namedLightComponentIDs.right.at(id);
+    auto it = GameData::Instance().namedLightComponentIDs[id.worldIndex].right.find(id);
+    if(it != GameData::Instance().namedLightComponentIDs[id.worldIndex].right.end())
+        return GameData::Instance().namedLightComponentIDs[id.worldIndex].right.at(id);
     else
         return "NO_NAME_LIGHT";
 }

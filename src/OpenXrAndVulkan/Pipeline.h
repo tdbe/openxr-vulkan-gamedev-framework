@@ -79,14 +79,14 @@ struct PipelineMaterialPayload
 class Pipeline final
 {
 public:
-  Pipeline(const Context* context,
-           VkPipelineLayout pipelineLayout,
-           VkRenderPass renderPass,
-           const std::string& vertexFilename,
-           const std::string& fragmentFilename,
-           const std::vector<VkVertexInputBindingDescription>& vertexInputBindingDescriptions,
-           const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions,
-           PipelineMaterialPayload pipelineData
+  Pipeline( const Context* context,
+            VkPipelineLayout pipelineLayout,
+            VkRenderPass renderPass,
+            const std::string& vertexFilename,
+            const std::string& fragmentFilename,
+            const std::vector<VkVertexInputBindingDescription>& vertexInputBindingDescriptions,
+            const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions,
+            const PipelineMaterialPayload& pipelineData
            );
   ~Pipeline();
 
@@ -94,13 +94,17 @@ public:
 
   bool IsValid() const;
 
-  const std::string getVertShaderName() const;
-  const std::string getFragShaderName() const;
-  const PipelineMaterialPayload& getPipelineMaterialData() const;
+  const std::string GetVertShaderName() const;
+  const std::string GetFragShaderName() const;
+  const size_t GetVertShaderHashedName() const;
+  const size_t GetFragShaderHashedName() const;
+  const PipelineMaterialPayload& GetPipelineMaterialData() const;
 
 private:
   std::string vertShaderName;
   std::string fragShaderName;
+  size_t vertShaderHashedName;
+  size_t fragShaderHashedName;
   bool valid = false;
 
   const Context* context = nullptr;

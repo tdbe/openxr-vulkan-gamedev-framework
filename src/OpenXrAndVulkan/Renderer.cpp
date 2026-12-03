@@ -163,7 +163,7 @@ Renderer::Renderer(const Context* context,
 /// so the gpu can read one while the cpu is writing another.
 /// [tdbe] Note: a descriptor set is just a binding instruction for which buffers to use and their location (it's not -the- uniform data).
 /// [tdbe] The aim should always be to set up gpu uniform buffers once, with the max number of items you'll use in this game
-/// world, the same idea as with the <see cref="GameDataPool"/>. (It doesn't cost gpu power to just have it there.)
+/// world, the same idea as with the <see cref="TiledGameDataPool"/>. (It doesn't cost gpu power to just have it there.)
 void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
                                     const Game::GameData& gameData)
 {
@@ -175,13 +175,16 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     for(size_t w = 0; w < gameWorlds.size(); w++)
     {
         maxPossibleNumEntities += gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
-        maxPossibleNumMaterials += gameWorlds[w]->materialComponents->MaxSize();
+        for(size_t g = 0; g < gameWorlds[w]->materialComponents->pools.size(); g++)
+        {
+            maxPossibleNumMaterials += gameWorlds[w]->materialComponents->pools[g]->MaxSize();
+        }
     }
     util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] maxPossibleNumEntities: "+util::ToString(maxPossibleNumEntities)+"; maxPossibleNumMaterials: "+util::ToString(maxPossibleNumMaterials));
     
     for (RenderProcess* renderProcess : renderProcessesCircularBuffer)
     {
-        renderProcess->AllocateDescriptorSetsUniformBuffers(maxPossibleNumEntities, maxPossibleNumMaterials);
+        renderProcess->AllocateDescriptorSetsUniformBuffers(maxPossibleNumEntities);
         if (!renderProcess->IsValid())
         {
             util::DebugError("[Renderer] can't AllocateDescriptorSetsUniformBuffers! entities: " +
@@ -234,51 +237,57 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     "shaders/Diffuse.frag.spv", { vertexInputBindingDescription }, { vertexInputAttributePosition,
     vertexInputAttributeColor }, pipelineMaterialPayload);
     */
+    util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 01 ~~~~~~~~~ ");
     for(size_t w = 0; w < gameWorlds.size(); w++)
-    {
-        auto materials = gameWorlds[w]->materialComponents;
-        for (size_t t = 0; t < materials->items.size(); t++)
-        {
-            for (size_t i = 0; i < materials->items[t].size(); i++)
-            {
-                CMaterial* mat = materials->items[t][i];
-                if (mat->id.IsCleared())
-                    continue;
-                // [tdbe] inefficient checking, but there aren't (ever) that many materials
-                int pipelineExistsAt = findExistingPipeline(mat->vertShaderName, mat->fragShaderName, mat->pipelineData);
-                // std::printf("[Renderer][log] pipelining materials: index: {%d}, shader.name: {%s}, exists: {%d}\n", i,
-                // materials[i]->fragShaderName.c_str(), pipelineExistsAt );
-
-                // [tdbe] specific pipeline:
-                // if(i == 0){
-                //  materials[i]->pipeline = pipelines[0];
-                //} else
-
-                if (pipelineExistsAt > -1)
+    {util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 02 ~~~~~~~~~ " + util::ToString(w));
+        for(size_t p = 0; p < gameWorlds[w]->materialComponents->pools.size(); p++)
+        {util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 03 ~~~~~~~~~ " + util::ToString(p));
+            for (size_t t = 0; t <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); t++)
+            {util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 04 ~~~~~~~~~ " + util::ToString(t));
+                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[t].size(); i++)
                 {
-                    mat->pipeline = pipelines[pipelineExistsAt];
-                } // [tdbe] create a new pipeline from material shader name, with default parameters
-                else
-                {
-                    pipelines.emplace_back(
-                        new Pipeline(context, pipelineLayout, headset->getVkRenderPass(), 
-                                    mat->vertShaderName,
-                                    mat->fragShaderName, 
-                                    { vertexInputBindingDescription },
-                                    {   vertexInputAttributePosition, 
-                                        vertexInputAttributeNormal, 
-                                        vertexInputAttributeColor, 
-                                        vertexInputAttributeUv },                             
-                                    mat->pipelineData));
-                                    mat->pipeline = pipelines[pipelines.size() - 1];
-                }
+                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[t][i];
+                    if (mat->id.IsCleared())
+                        continue;
+                        util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 03 ~~~~~~~~~ " + util::ToString(i)+"; mat id: "+mat->id.PrintGlobalUidToString());
+                    // [tdbe] inefficient checking, but there aren't (ever) that many materials
+                    int pipelineExistsAt = findExistingPipeline(mat->GetPipeline()->GetVertShaderHashedName(), 
+                                                                mat->GetPipeline()->GetFragShaderHashedName(), 
+                                                                mat->pipelineData);
+                    // std::printf("[Renderer][log] pipelining materials: index: {%d}, shader.name: {%s}, exists: {%d}\n", i,
+                    // materials[i]->fragShaderName.c_str(), pipelineExistsAt );
 
-                if (!mat->pipeline->IsValid())
-                {
-                    util::DebugError("[Renderer] can't create vk pipeline for material! pipelines.size(): " +
-                                    util::ToString(pipelines.size()) + "; mat->id: " + mat->id.PrintGlobalUID());
-                    valid = false;
-                    return;
+                    // [tdbe] specific pipeline:
+                    // if(i == 0){
+                    //  materials[i]->pipeline = pipelines[0];
+                    //} else
+
+                    if (pipelineExistsAt > -1)
+                    {
+                        mat->SetPipeline(pipelines[pipelineExistsAt]);
+                    } // [tdbe] create a new pipeline from material shader name, with default parameters
+                    else
+                    {
+                        pipelines.emplace_back(
+                            new Pipeline(context, pipelineLayout, headset->getVkRenderPass(), 
+                                        mat->GetVertShaderName(),
+                                        mat->GetFragShaderName(), 
+                                        { vertexInputBindingDescription },
+                                        {   vertexInputAttributePosition, 
+                                            vertexInputAttributeNormal, 
+                                            vertexInputAttributeColor, 
+                                            vertexInputAttributeUv },                             
+                                        mat->pipelineData));
+                                        mat->SetPipeline(pipelines[pipelines.size() - 1]);
+                    }
+
+                    if (!mat->GetPipeline()->IsValid())
+                    {
+                        util::DebugError("[Renderer] can't create vk pipeline for material! pipelines.size(): " +
+                                        util::ToString(pipelines.size()) + "; mat->id: " + mat->id.PrintGlobalUidToString());
+                        valid = false;
+                        return;
+                    }
                 }
             }
         }
@@ -341,15 +350,15 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
 }
 
 // returns i of pipeline vectors, or -1 if a pipeline for these shaders hasn't been created yet.
-const int Renderer::findExistingPipeline(const std::string& vertShader,
-                                         const std::string& fragShader,
+const int Renderer::findExistingPipeline(const size_t vertShader,
+                                         const size_t fragShader,
                                          const PipelineMaterialPayload& pipelineData) const
 {
     for (size_t i = 0; i < pipelines.size(); i++)
     {
-        if (pipelines[i]->getVertShaderName() == vertShader && pipelines[i]->getFragShaderName() == fragShader)
+        if (pipelines[i]->GetVertShaderHashedName() == vertShader && pipelines[i]->GetFragShaderHashedName() == fragShader)
         {
-            if (pipelineData == pipelines[i]->getPipelineMaterialData())
+            if (pipelineData == pipelines[i]->GetPipelineMaterialData())
             {
                 return (int)i;
             }
@@ -406,11 +415,11 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     {
         for(size_t w = 0; w < gameWorlds.size(); w++)
         {
-            for (size_t t = 0; t < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items.size(); t++)
+            for (size_t chunk = 0; chunk < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items.size(); chunk++)
             {
-                for (size_t i = 0; i < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[t].size(); i++)
+                for (size_t i = 0; i < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk].size(); i++)
                 {
-                    const GameEntity* gameEntity = (GameEntity*)gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[t][i];
+                    const GameEntity* gameEntity = (GameEntity*)gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk][i];
                     size_t maxEntitiesSoFar = 0;
                     for(size_t k=0; k < gameEntity->id.worldIndex; k++)
                         maxEntitiesSoFar += gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
@@ -578,75 +587,78 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     Pipeline* lastpip = nullptr;
     for(size_t w = 0; w < gameWorlds.size(); w++)
     {
-        for (size_t t = 0; t < gameWorlds[w]->materialComponents->items.size(); t++)
+        for(size_t p = 0; p < gameWorlds[w]->materialComponents->pools.size(); p++)
         {
-            for (size_t i = 0; i < gameWorlds[w]->materialComponents->items[t].size(); i++)
+            for (size_t t = 0; t <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); t++)
             {
-                CMaterial* mat = gameWorlds[w]->materialComponents->items[t][i];
-                if (mat->id.IsCleared() || !mat->IsVisible())
-                    continue;
-
-                Pipeline* pip = mat->pipeline;
-                if (lastpip != pip)
+                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[t].size(); i++)
                 {
-                    // khronos: "Once bound, a pipeline binding affects subsequent commands that interact with the given
-                    // pipeline type in the command buffer until a different pipeline of the same type is bound to the bind
-                    // point, or until the pipeline bind point is disturbed by binding a shader object"
-                    mat->pipeline->bindPipeline(commandBuffer);
-                }
-                lastpip = pip;
-
-                // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc.
-
-                // [tdbe] now per entity object & model:
-                auto entityOwnersOfMat = mat->GetOwners();
-                for (int j = 0; j < entityOwnersOfMat.size(); j++)
-                {
-                    GameEntity* gameEntity = entityOwnersOfMat[j];
-                    if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
+                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[t][i];
+                    if (mat->id.IsCleared() || !mat->IsVisible())
                         continue;
 
-                    size_t maxEntitiesSoFar = 0;
-                    for(size_t k=0; k < gameEntity->id.worldIndex; k++)
-                        maxEntitiesSoFar += gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
-                    // [tdbe] this index needs to match a gpu-friendly global entity index of all entity
-                    // buffers concatenated as we did when we updated the uniform buffer data above.
-                    const size_t globalIndex = gameEntity->id.indexInChunk + 
-                                                gameEntity->id.chunkIndex * gameWorlds[w]->entityArchetypePool->TileSize() +
-                                                maxEntitiesSoFar;
+                    Pipeline* pip = mat->GetPipeline();
+                    if (lastpip != pip)
+                    {
+                        // khronos: "Once bound, a pipeline binding affects subsequent commands that interact with the given
+                        // pipeline type in the command buffer until a different pipeline of the same type is bound to the bind
+                        // point, or until the pipeline bind point is disturbed by binding a shader object"
+                        mat->GetPipeline()->bindPipeline(commandBuffer);
+                    }
+                    lastpip = pip;
 
-                    // Bind the uniform buffer for per model/mesh dynamic, vertex
-                    // [tdbe] count for multiple dynamic buffers and offsets,
-                    // because we made e.g. a dynamic buffer for vertex * objects, and one for fragment * objects
-                    const uint32_t dynamicOffsetsCount = 2u;
-                    uint32_t uniformBufferDynamicOffsets[2];
-                    uniformBufferDynamicOffsets[0] = static_cast<uint32_t>(
-                        util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicVertexUniformData)),
-                                    context->getUniformBufferOffsetAlignment()) *
-                        static_cast<VkDeviceSize>(globalIndex));
-                    uniformBufferDynamicOffsets[1] = static_cast<uint32_t>(
-                        util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicFragmentUniformData)),
-                                    context->getUniformBufferOffsetAlignment()) *
-                        static_cast<VkDeviceSize>(globalIndex));
-                    // [tdbe] khronos: "Once bound, a descriptor set affects rendering of subsequent commands that interact
-                    // with the given pipeline type in the command buffer until either a different set is bound to the same set
-                    // number, or the set is disturbed"
-                    // TODO: Shouldn't the descriptorSet be optimized / split so we bind only the actual per-object dynamic descriptor/offsets 
-                    // here, and the more global ones further up e.g. per material?
-                    vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0u, 1u,
-                                            &descriptorSet, dynamicOffsetsCount, uniformBufferDynamicOffsets);
+                    // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc.
 
-                    CModel* model = gameEntity->GetComponentByTypeIndex<Game::CModel>();
-                    // [tdbe] the instance ID of the first instance to draw. (fed into gl_InstanceIndex in the vertex shader)
-                    uint32_t firstInstance;
-                    if (mat->instanceCount > 1)
-                        firstInstance = mat->firstInstance;
-                    else
-                        firstInstance = (uint32_t)j;// [tdbe] a nice hack to know in the shader the #'th mesh rendered with this material.
+                    // [tdbe] now per entity object & model:
+                    auto entityOwnersOfMat = mat->GetOwners();
+                    for (int j = 0; j < entityOwnersOfMat.size(); j++)
+                    {
+                        GameEntity* gameEntity = entityOwnersOfMat[j];
+                        if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
+                            continue;
 
-                    // [tdbe] drawcall
-                    vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(model->indexCount), mat->instanceCount,
-                                    static_cast<uint32_t>(model->firstIndex), 0u, firstInstance);
+                        size_t maxEntitiesSoFar = 0;
+                        for(size_t k=0; k < gameEntity->id.worldIndex; k++)
+                            maxEntitiesSoFar += gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
+                        // [tdbe] this index needs to match a gpu-friendly global entity index of all entity
+                        // buffers concatenated as we did when we updated the uniform buffer data above.
+                        const size_t globalIndex = gameEntity->id.indexInChunk + 
+                                                    gameEntity->id.chunkIndex * gameWorlds[w]->entityArchetypePool->TileSize() +
+                                                    maxEntitiesSoFar;
+
+                        // Bind the uniform buffer for per model/mesh dynamic, vertex
+                        // [tdbe] count for multiple dynamic buffers and offsets,
+                        // because we made e.g. a dynamic buffer for vertex * objects, and one for fragment * objects
+                        const uint32_t dynamicOffsetsCount = 2u;
+                        uint32_t uniformBufferDynamicOffsets[2];
+                        uniformBufferDynamicOffsets[0] = static_cast<uint32_t>(
+                            util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicVertexUniformData)),
+                                        context->getUniformBufferOffsetAlignment()) *
+                            static_cast<VkDeviceSize>(globalIndex));
+                        uniformBufferDynamicOffsets[1] = static_cast<uint32_t>(
+                            util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicFragmentUniformData)),
+                                        context->getUniformBufferOffsetAlignment()) *
+                            static_cast<VkDeviceSize>(globalIndex));
+                        // [tdbe] khronos: "Once bound, a descriptor set affects rendering of subsequent commands that interact
+                        // with the given pipeline type in the command buffer until either a different set is bound to the same set
+                        // number, or the set is disturbed"
+                        // TODO: Shouldn't the descriptorSet be optimized / split so we bind only the actual per-object dynamic descriptor/offsets 
+                        // here, and the more global ones further up e.g. per material?
+                        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0u, 1u,
+                                                &descriptorSet, dynamicOffsetsCount, uniformBufferDynamicOffsets);
+
+                        CModel* model = gameEntity->GetComponentByTypeIndex<Game::CModel>();
+                        // [tdbe] the instance ID of the first instance to draw. (fed into gl_InstanceIndex in the vertex shader)
+                        uint32_t firstInstance;
+                        if (mat->instanceCount > 1)
+                            firstInstance = mat->firstInstance;
+                        else
+                            firstInstance = (uint32_t)j;// [tdbe] a nice hack to know in the shader the #'th mesh rendered with this material.
+
+                        // [tdbe] drawcall
+                        vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(model->indexCount), mat->instanceCount,
+                                        static_cast<uint32_t>(model->firstIndex), 0u, firstInstance);
+                    }
                 }
             }
         }

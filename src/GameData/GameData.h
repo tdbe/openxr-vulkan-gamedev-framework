@@ -1,15 +1,16 @@
 #pragma once
 #include <boost/bimap.hpp>
+#include <boost/assign.hpp>
 #include <string>
 #include <array>
 #include <vector>
 #include <tuple>
 #include <glm/mat4x4.hpp>
-#include <glm/vec4.hpp>
 #include <unordered_map>
 
-#include "GameDataPool.h"
-#include "TiledGameDataPools.h"
+#include "TiledGameDataPool.h"
+#include "TiledGameDataPoolsGroup.h"
+#include "TiledGameDataPoolsTable.h"
 #include "GameDataId.h"
 
 namespace Game
@@ -52,7 +53,7 @@ namespace Game
             static const uint64_t FREE = 0ULL;
             static const uint64_t GAME_ENTITIES = 1ULL<<0;
             static const uint64_t GAME_ENTITY_OBJECTS = 1ULL<<1;
-            
+            // [tdbe] Note: always update this when adding a new type
             static const uint64_t TRANSFORM_COMPONENTS = 1ULL<<2;
             static const uint64_t PARENT_COMPONENTS = 1ULL<<3;
             static const uint64_t CHILDREN_COMPONENTS = 1ULL<<4;
@@ -64,8 +65,18 @@ namespace Game
             static const uint64_t A_NPC_MYSTERY_SPHERE = 1ULL<<62;
             static const uint64_t A_NPC_SQUID = 1ULL<<63;
             
+            static const inline boost::bimap<uint16_t, std::string> materialRenderQueues = boost::assign::list_of<boost::bimap<uint16_t, std::string>::relation>
+            (100u, "opaque")
+            //(150u, "clip")
+            (200u, "light_fixtures_opaque")
+            (250u, "vfx_after_opaque")
+            //(300u, "fade")
+            (400u, "transparent")
+            (500u, "vfx_overlay");            
+                    
+            // [tdbe] Note: always update this when adding a new type
             static const inline std::vector<uint64_t> typeUIDsForPools = {GAME_ENTITY_OBJECTS, TRANSFORM_COMPONENTS, PARENT_COMPONENTS, CHILDREN_COMPONENTS, BOUNDS_COMPONENTS, A_NPC_SQUID, A_NPC_MYSTERY_SPHERE};
-            
+            // [tdbe] Note: always update this when adding a new type
             static std::uint64_t FromTypeIndex(std::type_index typeIndex);
             static std::type_index ToTypeIndex(uint64_t typeUID);
             static std::string ToString(const uint64_t typeUID);
@@ -103,30 +114,31 @@ namespace Game
           #pragma region Entities and Unique Components
             /// [tdbe] <see cref="GameEntity"/> or <see cref="GameEntityObject"/>: entities with ids and versions ((weak) "references"); and know their components. 
             /// plus the derived GameEntityObject has other little conveniences like events (and name fetching if it's scriptable). Entities and components have ids and versions ((weak) "references"); and know their owner(s).
-            /// [tdbe] NOTE: The easiest way is for us to pre-allocate the <see cref="TiledGameDataPools"/> with all possible Components (and Attributes) for any world (we don't do code generation / just in time / any time accounting work). 
+            /// [tdbe] NOTE: The easiest way is for us to pre-allocate the <see cref="TiledGameDataPoolsTable"/> with all possible Components (and Attributes) for any world (we don't do code generation / just in time / any time accounting work). 
             /// So "Entity doesn't have component x" means that component slot is a Free version (and the Entity's archetype mask doesn't contain it) (we could even leave the whole tiled component subvector null in the pool but there is a small max number of components possible (e.g. 64), and, when tiled/chunked, these data structures are small enough to all fit in cpu cache).
-            /// So we have "different archetypes per pool per world", and can also change the archetype of the <see cref="TiledGameDataPools"/> during play time.
+            /// So we have "different archetypes per pool per world", and can also change the archetype of the <see cref="TiledGameDataPoolsTable"/> during play time.
             /// Importantly we're also able to store an array of <see cref="GameWorld"/>'s. (as opposed to a game worlds tuple, dependent on compile time constants, with variadic types for the archetyped pool, but it's not very useful or usable.)
             /// [tdbe] Note: <see cref="CBounds"/> (AABB) - technically is created per model, and is free (empty) if you don't have a model, but it's stored per entity and editable.
-            TiledGameDataPools<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>* 
+            TiledGameDataPoolsTable<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>* 
             entityArchetypePool = nullptr;// TODO: you need to remember to add to TypeUIDs and to this template, every new component or attribute manually.
           #pragma endregion Entities And Unique Components
             
           #pragma region Shared Components
             /// [tdbe] entities with ids and versions ((weak) "references"); and know their owner(s).
             /// multiple Models can use the same MeshData; we load the meshData into models
-            GameDataPool<CModel>* modelComponents = nullptr;
+            TiledGameDataPool<CModel>* modelComponents = nullptr;
             /// [tdbe] components with ids and versions ((weak) "references"); and know their owner(s).
-            /// Just having different materials won't really affect rendering performance; rederer queues per-model right now. 
             /// We have global, per mesh, and per material data, all found in these Materials. The data modifies the
             /// vulkan descriptor or pipeline used if you change a corresponding property.
-            GameDataPool<CMaterial>* materialComponents = nullptr;
+            /// Drawcalls grouped per pipeline & material, then per model.
+            /// The Render Queue is represented by the ordering of the Groups in this <see cref="TiledGameDataPoolsGroup"/>
+            TiledGameDataPoolsGroup<CMaterial>* materialComponents = nullptr;
           #pragma endregion Shared Components
         
           #pragma region Sparse Components  
             /// [tdbe] components with ids and versions ((weak) "references"); and know their owner(s).
             /// [tdbe] The first light is directional (the main directional light)
-            GameDataPool<CLight>* lightComponents = nullptr;
+            TiledGameDataPool<CLight>* lightComponents = nullptr;
           #pragma endregion Sparse Components
           
           #pragma region Buffer Components  
@@ -140,10 +152,10 @@ namespace Game
         /// [tdbe] vfx objects need to be processsed at the end (because their materials need special late drawcalls)
         GameWorld* vfxEntityWorld = nullptr;
         /// [tdbe] NOTE: when you create a new game world you need to add it here so you can fetch it later e.g. from IDs or for rendering.
-        /// [tdbe] NOTE: The index because is also saved in the component and entity IDs for reference. 
+        /// [tdbe] NOTE: The index is also saved in the component and entity IDs for reference. 
         std::vector<GameWorld*> gameWorlds;
-        int GameWorldsIndexOf(GameWorld* gameWorld){
-            for (size_t i=0; i < gameWorlds.size(); i++){
+        int16_t GameWorldsIndexOf(GameWorld* gameWorld){
+            for (int16_t i=0; i < gameWorlds.size(); i++){
                 if(gameWorlds[i] == gameWorld)
                         return i;
             }
@@ -188,14 +200,14 @@ namespace Game
 #pragma region Scripting
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual entities are on <see cref="GameDataPool"/>'s.
         /// (across all game worlds and entity types)
-        boost::bimap<std::string, GameDataId::ID> namedGameObjectIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedGameObjectIDs;
 
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual components are on <see cref="GameDataPool"/>'s.
-        boost::bimap<std::string, GameDataId::ID> namedModelComponentIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedModelComponentIDs;
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual components are on <see cref="GameDataPool"/>'s.
-        boost::bimap<std::string, GameDataId::ID> namedMaterialComponentIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedMaterialComponentIDs;
         /// [tdbe] named shortcuts for convenience / scripting reasons; the actual components are on <see cref="GameDataPool"/>'s.
-        boost::bimap<std::string, GameDataId::ID> namedLightComponentIDs;
+        std::unordered_map<int16_t,boost::bimap<std::string, GameDataId::ID>> namedLightComponentIDs;
 #pragma endregion Scripting
 
         bool LoadGameWorlds();

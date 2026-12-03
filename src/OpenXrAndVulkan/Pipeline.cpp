@@ -8,15 +8,16 @@ Pipeline::Pipeline(const Context* context,
                    const std::string& fragmentFilename,
                    const std::vector<VkVertexInputBindingDescription>& vertexInputBindingDescriptions,
                    const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions,
-                   PipelineMaterialPayload pipelineData
-                   )
-: context(context)
+                   const PipelineMaterialPayload& pipelineData
+                   ) : context(context), pipelineData(pipelineData)
 {
   const VkDevice device = context->getVkDevice();
 
   this->pipelineData = pipelineData;
   vertShaderName = vertexFilename;
   fragShaderName = fragmentFilename;
+  vertShaderHashedName = std::hash<std::string>()(vertShaderName);
+  fragShaderHashedName = std::hash<std::string>()(fragShaderName);
 
   // Load the vertex shader
   VkShaderModule vertexShaderModule;
@@ -168,14 +169,22 @@ bool Pipeline::IsValid() const
   return valid;
 }
 
-const std::string Pipeline::getVertShaderName() const{
+const std::string Pipeline::GetVertShaderName() const{
   return vertShaderName;
 }
 
-const std::string Pipeline::getFragShaderName() const{
+const std::string Pipeline::GetFragShaderName() const{
   return fragShaderName;
 }
 
-const PipelineMaterialPayload& Pipeline::getPipelineMaterialData() const{
+const size_t Pipeline::GetVertShaderHashedName() const{
+  return vertShaderHashedName;
+}
+
+const size_t Pipeline::GetFragShaderHashedName() const{
+  return fragShaderHashedName;
+}
+
+const PipelineMaterialPayload& Pipeline::GetPipelineMaterialData() const{
   return pipelineData;
 }

@@ -24,25 +24,20 @@ namespace Game
 		/// [tdbe] loop & ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromChildrenOfParent"/></param>
 		void ClearParent(bool ripple = true);
 
-		/// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
+		/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+		/// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
 		virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override
 		{
 			#ifdef DEBUG_VERBOSE
 			if(!unsafe)
-				util::DebugLog("[Component][CParent]\t clearing this item: " + this->id.PrintGlobalUID());
+				util::DebugLog("[Component][CParent]\t clearing this item: " + this->id.PrintGlobalUidToString());
 			#endif
 			if(!unsafe)
 				ClearParent(!unsafe);
 			GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
 		};
 
-		/// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-		virtual void NotifyItemVersionChanged() override
-		{
-			GameComponent::NotifyItemVersionChanged();
-		};
-
-		/// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+		/// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
 		CParent(GameDataId::ID id = {}, GameDataId::ID owner = {});
 		~CParent();
 

@@ -97,10 +97,10 @@ class RenderProcess final
         float time;
     } staticFragmentUniformData;
 
-    /// [tdbe] this is for mapping memory buffers to the gpu, so the strategy is similar to our <see cref="GameDataPool"/>
+    /// [tdbe] this is for mapping memory buffers to the gpu, so the strategy is similar to our <see cref="TiledGameDataPool"/>
     /// in the sense that we allocate for e.g. max possible renderable object count in our game, and we'll do actual 
     /// draw calls in the renderer, only for the game objects we actually have available.
-    void AllocateDescriptorSetsUniformBuffers(size_t gameObjectCount, size_t materialsCount);
+    void AllocateDescriptorSetsUniformBuffers(size_t gameObjectCount);
 
     bool IsValid() const;
     VkCommandBuffer GetCommandBuffer() const;

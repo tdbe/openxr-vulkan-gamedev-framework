@@ -59,12 +59,10 @@ namespace Game
         /// (we still send this light's data to the shader as part of the fixed lights array)
         void SetVisible(bool visible);
         bool IsVisible();
-        /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
+
+        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override;
-        /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-        /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-        virtual void NotifyItemVersionChanged() override;
         
         /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
         void SetName(std::string name);
@@ -72,7 +70,7 @@ namespace Game
         /// [tdbe] this is just a wrapper for scriptable <see cref="GameData"/> it shouldn't be here but people are used to it here.
         std::string GetName() const;
 
-        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+        /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
         /// See <see cref="GameData::LoadGameWorlds"/>. And remember to add it to some <see cref="GameEntity"/> or <see cref="GameEntityObject"/>.
         CLight(GameDataId::ID id = {}, GameDataId::ID owner = {});
         ~CLight();

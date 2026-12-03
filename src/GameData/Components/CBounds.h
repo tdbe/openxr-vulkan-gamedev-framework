@@ -148,26 +148,19 @@ struct CBounds final : public GameComponent
         return found;
     };
 
-    /// [tdbe] Use <see cref="GameDataPool<T>::ClearItem"/>(s).
-    /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
+    /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+    /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
     virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override
     {
         #ifdef DEBUG_VERBOSE
         if(!unsafe)
-            util::DebugLog("[Component][CBounds]\t clearing this item: " + this->id.PrintGlobalUID());
+            util::DebugLog("[Component][CBounds]\t clearing this item: " + this->id.PrintGlobalUidToString());
         #endif
         GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
         aabb.SetVals(glm::vec3(0.0f), glm::vec3(0.0f));
     };
 
-    /// [tdbe] Use <see cref="GameDataPool<T>::GetFreeItem"/>(s).
-    /// todo: accessing this should be restricted to <see cref"GameDataPool"/>
-    virtual void NotifyItemVersionChanged() override
-    {
-        GameComponent::NotifyItemVersionChanged();
-    };
-
-    /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="GameDataPool::GetFreeItem"/>.
+    /// [tdbe] You shouldn't call this constructor directly, instead use <see cref="TiledGameDataPool::GetFreeItem"/> or <see cref="TiledGameDataPoolsGroup::GetFreeItem"/> or <see cref="TiledGameDataPoolsTable::GetFreeItem"/>
     /// See <see cref="GameData::LoadGameWorlds"/>. And remember to add it to some <see cref="GameEntity"/> or <see
     /// cref="GameEntityObject"/>.
     CBounds(GameDataId::ID id = {}, GameDataId::ID owner = {}) : GameComponent(id, owner) 

@@ -11,10 +11,10 @@ RenderProcess::RenderProcess(const Context* context,
     //UpdateRenderProcess();
 }
 
-/// [tdbe] this is for mapping memory buffers to the gpu, so the strategy is similar to our <see cref="GameDataPool"/>
+/// [tdbe] this is for mapping memory buffers to the gpu, so the strategy is similar to our <see cref="TiledGameDataPool"/>
 /// in the sense that we allocate for e.g. max possible renderable object count in our game, and we'll do actual
 /// draw calls in the renderer, only for the game objects we actually have available.
-void RenderProcess::AllocateDescriptorSetsUniformBuffers(size_t maxGameObjectCount, size_t maxMaterialsCount)
+void RenderProcess::AllocateDescriptorSetsUniformBuffers(size_t maxGameObjectCount)
 {
     // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc
     

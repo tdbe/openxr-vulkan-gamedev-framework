@@ -137,8 +137,8 @@ int main()
     }
 
     Renderer renderer = Renderer(&context, &headset);
-    // [tdbe] the aim should always be to set up gpu bufferas once, with the max number of items you'll use in this game world,
-    // the same idea as with the <see cref="GameDataPool"/>. (It doesn't cost gpu power to just have it there.)
+    // [tdbe] the aim should always be to set up gpu buffers once, with the max number of items you'll use in this game world,
+    // the same idea as with the <see cref="TiledGameDataPool"/>. (It doesn't cost gpu power to just have it there.)
     renderer.SetUpRenderProcesses(gameData.meshData, gameData);
     if (!renderer.IsValid())
     {
@@ -148,7 +148,7 @@ int main()
     // [tdbe] The mesh data gets mapped and copied to the gpu side and lives there.
     // We don't need it on the cpu side. Even if we wanted to procedurally edit some vertices etc, 
     // we'd still do it on the GPU, and maybe bring back or replace just parts of that buffer.
-    // The general idea just like with the descriptor sets / uniform data, as well as the <see cref="GameDataPool"/>
+    // The general idea just like with the descriptor sets / uniform data, as well as the <see cref="TiledGameDataPool"/>
     // is we minimize memory expansion/contraction/allocation. We define our memory spans / buffers preferrably once, and then reuse them.
     gameData.DeleteAllMeshData();
     
@@ -158,27 +158,27 @@ int main()
     std::vector<GameBehaviour*> gameBehaviours = {
         // [tdbe] must be first because it moves everything
         new LocomotionBehaviour(*gameData.playerObjects[0], 
-                                gameData.namedGameObjectIDs.left.at("floorGrid"),
-                                gameData.namedGameObjectIDs.left.at("ceilingGrid"), 
-                                gameData.namedGameObjectIDs.left.at("icosphereSkybox_world"),
-                                gameData.namedGameObjectIDs.left.at("icosphereSkybox_chaperone"),
-                                gameData.namedMaterialComponentIDs.left.at("handsMaterialComp"), 
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("floorGrid"),
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("ceilingGrid"), 
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("icosphereSkybox_world"),
+                                gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("icosphereSkybox_chaperone"),
+                                gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("handsMaterialComp"), 
                                 1.0f, 
                                 3.1f, 
                                 1),
         new HandsBehaviour(*gameData.playerObjects[0],
                             // [tdbe] the "player inventory":
-                            gameData.namedGameObjectIDs.left.at("sudaBeam01"),
-                            gameData.namedGameObjectIDs.left.at("handLight01"), 
-                            gameData.namedGameObjectIDs.left.at("sudaBeam02"),
-                            gameData.namedGameObjectIDs.left.at("handLight02")
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("sudaBeam01"),
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("handLight01"), 
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("sudaBeam02"),
+                            gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("handLight02")
                             ),
         //new InputTesterBehaviour(),
-        new WorldObjectsMiscBehaviour(gameData.namedGameObjectIDs.left.at("bike"), 
-                                      gameData.namedGameObjectIDs.left.at("bikeLight"),
-                                      gameData.namedMaterialComponentIDs.left.at("textMaterialComp"),
-                                      gameData.namedMaterialComponentIDs.left.at("logoMaterialComp"),
-                                      gameData.namedMaterialComponentIDs.left.at("handsMaterialComp"))
+        new WorldObjectsMiscBehaviour(gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("bike"), 
+                                      gameData.namedGameObjectIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("bikeLight"),
+                                      gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("textMaterialComp"),
+                                      gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.mainEntityWorld)].left.at("logoMaterialComp"),
+                                      gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("handsMaterialComp"))
     };
 
     bool highQualityMirrorView = true;// [tdbe] made the mirror view the same size and aspect ratio as the headset, scaled down if it doesn't fit your monitor.

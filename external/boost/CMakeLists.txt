@@ -3,6 +3,9 @@ add_library(boost INTERFACE)
 # Boost header-only libraries. 
 # I just lost hours in submodule and build-as-project weeds because we don't get a 101 simple "let me just import the x library into my own cpp project without bloat and weird workflows and assumptions".
 target_include_directories(boost INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/libs/array/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/libs/range/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/libs/assign/include
     ${CMAKE_CURRENT_SOURCE_DIR}/libs/bimap/include
     ${CMAKE_CURRENT_SOURCE_DIR}/libs/config/include
     ${CMAKE_CURRENT_SOURCE_DIR}/libs/core/include
@@ -24,8 +27,6 @@ target_include_directories(boost INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/libs/iterator/include
     ${CMAKE_CURRENT_SOURCE_DIR}/libs/bind/include
     
-	
-	
     #${CMAKE_CURRENT_SOURCE_DIR}/libs/unordered/include
     #${CMAKE_CURRENT_SOURCE_DIR}/libs/container/include
     #${CMAKE_CURRENT_SOURCE_DIR}/libs/algorithm/include

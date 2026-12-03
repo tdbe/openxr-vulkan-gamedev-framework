@@ -29,7 +29,7 @@ namespace Game
      * required can then be derived from the same data.
      */
     /// [tdbe] TODO: get a proper GLTF library with animation and scene support etc.
-    /// Todo: use a GameDataPool or equivalent for storing the various data, so we can add and remove objects 
+    /// Todo: use a TiledGameDataPool or equivalent for storing the various data, so we can add and remove objects 
     /// without tons of actual creations & deletions (although we also need to support asset-streaming style actual deletions to clear cpu-side RAM)
     struct MeshData final
     {
