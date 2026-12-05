@@ -18,7 +18,7 @@ namespace Game
 	{
         static const uint32_t FREE = 0;
         
-        /// [tdbe] Essentially used as a weak reference in the data spans in <see cref="GameData"/>.
+        /// [tdbe] Essentially used as a weak reference in the data pools in <see cref="GameData"/>.
         /// worldIndex:typeUID:chunkIndex:indexInChunk:version and typeIndex
         /// The ID is a little big/verbose but the aim is to not obfuscate or compromise real-world game-making convenience.
         struct ID 
