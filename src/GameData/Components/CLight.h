@@ -26,7 +26,14 @@ namespace Game
             static const int LIGHT_TYPE_TENTACLE = 103;
         } lightTypes;
 
-        GameEntity* GetOwner() const;
+        virtual const std::span<GameDataId::ID> GetOwnerIDs()
+        {
+            return std::span<GameDataId::ID>(owners);
+        }
+        virtual size_t CountValidOwners() const override;
+        virtual void AddOwnerId(GameDataId::ID owner) override;
+        virtual void ClearOwnerId(GameDataId::ID owner) override;
+        virtual void ClearOwnerIds() override;
 
         /// [tdbe] update light properties (also relies on the owner's CTransform)
         void SetRenderProperties(int lightType);
@@ -89,5 +96,9 @@ namespace Game
         // [tdbe] for lights, the matrix will be baked into the multi value shadermatrix that gets sent to the shaders
         glm::mat4 GetOwnerTransformWorldMatrix();
         void SetShaderProperties();
+
+        /// [tdbe] Shared Component owners. (the base class only stores one inline owner)
+        /// At some stage of the frame, owners can expire, and this must be updated, <see cref="ClearOwnerId"/>, <see cref="NotifyItemCleared"/>.
+        std::vector<GameDataId::ID> owners;
     };
 } // namespace Game

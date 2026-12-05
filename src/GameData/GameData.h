@@ -111,7 +111,7 @@ namespace Game
         struct GameWorld
         {
             /// [tdbe] Note: regarding "[RequireOwnerRestriction(1)]". To support multiple of the same component on the same entity, we need a heap buffer component like <see cref="CChildren"/>.
-          #pragma region Entities and Unique Components
+          #pragma region Entities, Attributes, and Non-Shared (single owner) Components
             /// [tdbe] <see cref="GameEntity"/> or <see cref="GameEntityObject"/>: entities with ids and versions ((weak) "references"); and know their components. 
             /// plus the derived GameEntityObject has other little conveniences like events (and name fetching if it's scriptable). Entities and components have ids and versions ((weak) "references"); and know their owner(s).
             /// [tdbe] NOTE: The easiest way is for us to pre-allocate the <see cref="TiledGameDataPoolsTable"/> with all possible Components (and Attributes) for any world (we don't do code generation / just in time / any time accounting work). 
@@ -121,7 +121,7 @@ namespace Game
             /// [tdbe] Note: <see cref="CBounds"/> (AABB) - technically is created per model, and is free (empty) if you don't have a model, but it's stored per entity and editable.
             TiledGameDataPoolsTable<GameEntityObject, CTransform, CParent, CChildren, CBounds, ASquidNPC, AMysterySphere>* 
             entityArchetypePool = nullptr;// TODO: you need to remember to add to TypeUIDs and to this template, every new component or attribute manually.
-          #pragma endregion Entities And Unique Components
+          #pragma region Entities, Attributes, and Non-Shared (single owner) Components
             
           #pragma region Shared Components
             /// [tdbe] entities with ids and versions ((weak) "references"); and know their owner(s).
@@ -164,6 +164,12 @@ namespace Game
 
 #pragma endregion GameWorld
 
+#pragma region Shaders
+        /// [tdbe] global shader registry, with hashes, used by <see cref="CMaterial"/> and <see cref="Pipeline"/>
+        /// Example shader (path) name: "shaders/Diffuse.vert.spv"
+        boost::bimap<size_t, std::string> shaderHashedPathNames;
+#pragma endregion Shaders
+
 #pragma region StorageData
         /// [tdbe] data buffer loaded from e.g. 3d objects in storage
         MeshData* meshData = nullptr;
@@ -177,7 +183,7 @@ namespace Game
 #pragma endregion StorageData
 
 #pragma region GameComponent
-        /// [tdbe] Normally you want to fetch a component pool from a game world to acquire cache-coherent chunks. Otherwise this is for convenience and iteration preparing renderer draw calls.
+        /// [tdbe] Normally you want to access a component pool from a game world to iterate through cache-coherent chunks. Otherwise this is for convenience.
         /// [tdbe] Note: todo: might be nice to manage some kind of custom pointer that invalidates itself when the item version changes.
         GameComponent* GetComponent(GameDataId::ID id);
         /// [tdbe] ecs note: <param name="unsafe"> If true, it won't clean itself up from any references / owners.</param>
@@ -185,7 +191,7 @@ namespace Game
 #pragma endregion GameComponent
 
 #pragma region GameEntity
-        /// [tdbe] Normally you want to fetch an entity pool from a game world to acquire cache-coherent chunks. Otherwise this is for convenience and iteration preparing renderer draw calls.
+        /// [tdbe] Normally you want to access an entity pool from a game world to iterate through cache-coherent chunks. Otherwise this is for convenience.
         /// [tdbe] Note: todo: might be nice to manage some kind of custom pointer that invalidates itself when the item version changes.
         GameEntity* GetEntity(GameDataId::ID id);
         /// [tdbe] ecs note: <param name="unsafe"> If true, it won't clean itself up from any references / owners.</param>
@@ -211,6 +217,11 @@ namespace Game
 #pragma endregion Scripting
 
         bool LoadGameWorlds();
+      #ifdef DEBUG_VERBOSE
+        /// [tdbe] print a table of the sizeof() of the engine's data structures (ID, entities, attributes, components).
+        /// The pools have their own <see cref="MeasureAndPrintAllocationLayout"/>
+        void LogDataStructureSizes();
+      #endif
         /// [tdbe] Run on all the buffers marking them as clear
         /// (contiguously if <param name="fast"/> is true (but then it doesn't detatch owners/children/components))
         bool UnLoadGameWorlds(bool fast = true);

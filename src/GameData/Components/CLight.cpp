@@ -10,15 +10,55 @@ CLight::CLight(GameDataId::ID id, GameDataId::ID owner) : GameComponent(id, owne
 {
 }
 
-GameEntity* CLight::GetOwner() const
+size_t CLight::CountValidOwners() const
 {
-    std::vector<GameDataId::ID> ownerIDs = GetOwnerIDs();
-    GameEntity* found = nullptr;
-    if(!ownerIDs[0].IsCleared())
+    size_t count = 0;
+    for (size_t i = 0u; i < owners.size(); i++)
     {
-        found = GameData::Instance().GetEntity(ownerIDs[0]);
+        if (owners[i].version == GameDataId::FREE)
+            continue;
+        count++;
     }
-    return found;
+    return count;
+}
+
+void CLight::AddOwnerId(GameDataId::ID owner)
+{
+    if (owner.IsCleared())
+        std::throw_with_nested(std::exception(
+            ("[CLight][AddOwnerId]\t You're trying to add an owner which is invalid (cleared): " +
+            owner.PrintGlobalUidToString() + " to Game Component: " + id.PrintGlobalUidToString() + ".")
+                .c_str()));
+
+    for (size_t i = 0u; i < owners.size(); i++)
+    {
+        if (owners[i].Equals(owner))
+        {
+            owners[i] = owner;
+            return;
+        }
+    }
+    owners.emplace_back(owner);
+    this->owner = owner;
+}
+
+void CLight::ClearOwnerId(GameDataId::ID owner)
+{
+    for (size_t i = 0u; i < owners.size(); i++)
+    {
+        if (owners[i].Equals(owner))
+        {
+            owners.erase(owners.begin() + i);
+            break;
+        }
+    }
+    this->owner = owners.empty() ? GameDataId::ID{} : owners.back();
+}
+
+void CLight::ClearOwnerIds()
+{
+    owners.clear();
+    this->owner = GameDataId::ID{};
 }
 
 /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
@@ -37,7 +77,7 @@ void CLight::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 
 glm::mat4 CLight::GetOwnerTransformWorldMatrix()
 {
-    //GameDataId::ID ownerId = GetOwnerIDs().front();
+    //GameDataId::ID ownerId = GetOwnerID();
     //auto owningEntity = static_cast<GameEntityObject*>(GameData::Instance().GetEntity(ownerId));
     //auto transformId = owningEntity->GetComponentIDsByTypeIndex<CTransform>().front();
     //auto transform = static_cast<CTransform*>(GameData::Instance().GetComponent(transformId));
@@ -193,8 +233,8 @@ void CLight::SetShaderProperties()
     /*
     util::DebugLog("##CLight [IsVisible: " + util::ToString(IsVisible()) + "][MyId: " + id.PrintGlobalUidToString() + "][Owners: " +
                    util::ToString(GetOwnerIDs().size()) +
-                   "][Owner0: " + GetOwnerIDs().front().PrintGlobalUidToString() +
-                   "; name: " + static_cast<GameEntityObject*>(GameData::Instance().GetEntity(GetOwnerIDs().front()))->GetName() +
+                   "][Owner0: " + GetOwnerID().PrintGlobalUidToString() +
+                   "; name: " + static_cast<GameEntityObject*>(GameData::Instance().GetEntity(GetOwnerID()))->GetName() +
                    "] scale: " + util::ToString(scale) +
                    " -- matrix: " + util::ToString(worldMatrix) + "; shaderMatrix: "+util::ToString(shaderMatrix));
     */

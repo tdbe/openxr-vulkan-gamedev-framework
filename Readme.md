@@ -135,11 +135,11 @@ In any case, thanks to open-source (as opposed to commercial / AAA) you can now 
 
 ## GameData
 
-* `GameWorld` `{` `TiledGameDataPools` `{` a variadic type Structure of tiled (chunked) Arrays (subpools) of `GameEntity` / `GameEntityObject`, and unique `Component`s `}`, and `GameDataPool` (also cache friendly tiled (chunked)) `{` shared `Component`s `}`, `GameDataPool` `{` sparse `Component`s `}`, and `GameDataPool` `{` Buffered `Component`s `}` `}`.
+* `GameWorld` `{` `TiledGameDataPools` `{` a variadic type Structure of tiled (chunked) Arrays (subpools) of `GameEntity` / `GameEntityObject`, and non-shared (single owner) `Component`s `}`, and `GameDataPool` (also cache friendly tiled (chunked)) `{` shared `Component`s `}`, `GameDataPool` `{` sparse `Component`s `}`, and `GameDataPool` `{` Buffered `Component`s `}` `}`.
 
 * Everything is set in generic memory-span pools, by type, or variadic types (which encompass the "archetypes"). You set up a game world with maximum allocated memory for each pool, then during setup or gameplay you can request to use a free object, or mark a used one as clear (free and reusable). There's no need for defragmenting, or swap-and-pop (would be slower in average-case) ("ted talk" in `GameDataPool.h`). There's archetype masks on entities, but not per tile (chunk).
 
-* (non-shared) Pools are also split into Tiles (simple chunking): a component will always be added to the tile where the owner entity is. (order in tile doesn't matter) (purpose is cache coherency) (no automatic archetype management; but customizable e.g. build order)
+* (non-shared (single owner)) Pools are also split into Tiles (simple chunking): a component will always be added to the tile where the owner entity is. (order in tile doesn't matter) (purpose is cache coherency) (no automatic archetype management; but customizable e.g. build order)
 
 * `TODO:` Nice to have but too much accounting work: the tile (chunk) enforce and expose an archetype for the purpose of knowing ahead of time what is in a chunk while querying all chunks.
 

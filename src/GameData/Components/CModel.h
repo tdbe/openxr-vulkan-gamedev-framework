@@ -20,17 +20,60 @@ namespace Game
         /// Use the <see cref="CBounds"/> and <see cref="CTransform"/> components instead.
         glm::vec3 maxPointAABB = glm::vec3(0.0f);
 
-        std::vector<GameEntity*> GetOwners() const
+        virtual const std::span<GameDataId::ID> GetOwnerIDs() override
         {
-            const std::vector<GameDataId::ID>& ownerIDs = GetOwnerIDs();
-            std::vector<GameEntity*> foundVec;
-            foundVec.reserve(ownerIDs.size());
-            for (GameDataId::ID entId : ownerIDs)
+            return std::span<GameDataId::ID>(owners);
+        };
+        
+        virtual size_t CountValidOwners() const override
+        {
+            size_t count = 0;
+            for (size_t i = 0u; i < owners.size(); i++)
             {
-                auto comp = GameData::Instance().GetEntity(entId);
-                foundVec.emplace_back(comp);
+                if (owners[i].version == GameDataId::FREE)
+                    continue;
+                count++;
             }
-            return foundVec;
+            return count;
+        };
+
+        virtual void AddOwnerId(GameDataId::ID owner) override
+        {
+            if (owner.IsCleared())
+                std::throw_with_nested(std::exception(
+                    ("[CModel][AddOwnerId]\t You're trying to add an owner which is invalid (cleared): " +
+                    owner.PrintGlobalUidToString() + " to Game Component: " + id.PrintGlobalUidToString() + ".")
+                        .c_str()));
+
+            for (size_t i = 0u; i < owners.size(); i++)
+            {
+                if (owners[i].Equals(owner))
+                {
+                    owners[i] = owner;
+                    return;
+                }
+            }
+            owners.emplace_back(owner);
+            this->owner = owner;
+        };
+
+        virtual void ClearOwnerId(GameDataId::ID owner) override
+        {
+            for (size_t i = 0u; i < owners.size(); i++)
+            {
+                if (owners[i].Equals(owner))
+                {
+                    owners.erase(owners.begin() + i);
+                    break;
+                }
+            }
+            this->owner = owners.empty() ? GameDataId::ID{} : owners.back();
+        };
+
+        virtual void ClearOwnerIds() override
+        {
+            owners.clear();
+            this->owner = GameDataId::ID{};
         };
 
         /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
@@ -58,5 +101,10 @@ namespace Game
         {
         };
         ~CModel() {};
+
+      private:
+        /// [tdbe] Shared Component owners. (the base class only stores one inline owner)
+        /// At some stage of the frame, owners can expire, and this must be updated, <see cref="ClearOwnerId"/>, <see cref="NotifyItemCleared"/>.
+        std::vector<GameDataId::ID> owners;
     };
 }

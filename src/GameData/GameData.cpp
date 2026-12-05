@@ -32,6 +32,37 @@ GameData& Game::GameData::operator=(GameData const& copy)
     return *this;
 }
 
+#ifdef DEBUG_VERBOSE
+/// [tdbe] Memory layout / cache audit: how many bytes each data structure item takes up inside the game data pools 
+/// (sizeof, so it includes alignment padding and the virtual function table pointer).
+void GameData::LogDataStructureSizes()
+{
+    util::DebugLog("\n[Game][GameData][Layout][DataStructureSizes]\t sizeof() of the items in the game data pools:");
+    util::DebugLog("____________________________________________________________");
+    util::DebugLog("Data Structure\t\t\t\tBytes used");
+    util::DebugLog("____________________________________________________________");
+    util::DebugLog("GameDataId::ID (base of everything)\t" + util::ToString(sizeof(GameDataId::ID)));
+    util::DebugLog("----Entities--------------------------------------------");
+    util::DebugLog("GameEntity\t\t\t\t" + util::ToString(sizeof(GameEntity)));
+    util::DebugLog("GameEntityObject\t\t\t" + util::ToString(sizeof(GameEntityObject)));
+    util::DebugLog("----Components------------------------------------------");
+    util::DebugLog("GameComponent (base)\t\t\t" + util::ToString(sizeof(GameComponent)));
+    util::DebugLog("Attributes (e.g. ASquidNPC)\t\t" + util::ToString(sizeof(ASquidNPC)));
+    util::DebugLog("----Non-Shared (single owner) Components------------");
+    util::DebugLog("CParent\t\t\t\t\t" + util::ToString(sizeof(CParent)));
+    util::DebugLog("CChildren\t\t\t\t" + util::ToString(sizeof(CChildren)));
+    util::DebugLog("CBounds\t\t\t\t\t" + util::ToString(sizeof(CBounds)));
+    util::DebugLog("CTransform\t\t\t\t" + util::ToString(sizeof(CTransform)));
+    util::DebugLog("----Shared Components:------------------------------");
+    util::DebugLog("CModel\t\t\t\t\t" + util::ToString(sizeof(CModel)));
+    util::DebugLog("CMaterial\t\t\t\t" + util::ToString(sizeof(CMaterial)));
+    util::DebugLog("----Sparse Components:------------------------------");
+    util::DebugLog("CLight\t\t\t\t\t" + util::ToString(sizeof(CLight)));
+    util::DebugLog("Note: Debug builds might display slightly higher numbers than what Release will have "
+                   "(e.g. msvc iterator debug adds a hidden pointer to every vector).");
+}
+#endif
+
 /// [tdbe] (deserialize, allocate, and basic init of the current scene/world)
 bool GameData::LoadGameWorlds()
 {

@@ -8,9 +8,7 @@ namespace Game
 	/// Related to <see cref="CTransform"/>, <see cref="SystemTRSParentingPropagation"/>", and maybe <see cref="CChildren"/>.
 	/// [RequireOwnerRestriction(1)]
 	struct CParent : public GameComponent
-	{
-		GameEntity* GetOwner() const;
-				
+	{				
 		GameEntity* GetParent() const
 		{
 			if(parentId.IsCleared())
@@ -18,10 +16,12 @@ namespace Game
 			return GameData::Instance().GetEntity(parentId);
 		};
 
-		/// [tdbe] ecs performance & racing warning: <param name="ripple"> also calls <see cref="AddOwnerToChildrenOfParent"/></param>
+		/// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: <param name="ripple"> also calls <see cref="AddOwnerToChildrenOfParent"/></param>
+		/// [tdbe] ecs racing warning: it's in the same chunk column and normally handled by the ECB, but this updates data in its owner's Transform component.
 		void SetParent(GameDataId::ID newParentId, bool ripple = true);
 		
-		/// [tdbe] loop & ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromChildrenOfParent"/></param>
+		/// [tdbe] TODO: deprecate and replace with a hierarchy cache system: loop & ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromChildrenOfParent"/></param>
+		/// [tdbe] ecs racing warning: it's in the same chunk column and normally handled by the ECB, but this updates data in its owner's Transform component.
 		void ClearParent(bool ripple = true);
 
 		/// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
@@ -42,11 +42,11 @@ namespace Game
 		~CParent();
 
 	  private:
-		/// [tdbe] ecs performance & racing warning: This is an immediate way to jump to 
+		/// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: This is an immediate way to jump to 
 		/// the parent entity's CChildren component and remove itself from that list.
 		void RemoveOwnerFromChildrenOfParent();
 		
-		/// [tdbe] ecs performance & racing warning: This is an immediate way to jump to 
+		/// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: This is an immediate way to jump to 
 		/// the parent entity's CChildren component and add itself to that list.
 		void AddOwnerToChildrenOfParent();
 		
