@@ -1,4 +1,5 @@
 #pragma once
+#include <new>// [tdbe] C++17 extended 64-byte aligned version of `new`
 #include <vector>
 #include <stack>
 #include <atomic>
@@ -30,7 +31,7 @@ namespace Game
 
             The Game Object/Entity Memory Management:
             The question is whether to Compact (by Swapping with the end item and Popping (deleting the last item)
-        "Swap&Pop" to have tighter interation spans and better fit in cache) or Not to Compact (just mark as free,
+        "Swap&Pop" to have tighter iteration spans and better fit in cache) or Not to Compact (just mark as free,
         and avoid many derefs and alloc/free of the swaps). (excellent gems overviews here: https://gameprogrammingpatterns.com/object-pool.html
         and here https://gamedev.stackexchange.com/questions/33888/what-is-the-most-efficient-container-to-store-dynamic-game-objects-in)
             My pick: no compacting, let it fragment, everything stays where it was put, for its entire lifetime.
@@ -259,13 +260,31 @@ namespace Game
                 tileCount = 1u;
             // [tdbe] Construct the whole span. That's what we want for best-average-case gamedev/memory.
             items.resize(tileCount);
+            // [tdbe] Allocation & contiguity: Sequential new T[]/() heap allocations weren't good enough (at least 3x larger than ideal) in both the case when I allocate 
+            // a whole tile at a time (tiles come out gigabites apart) and when I allocate one item at a time in a loop (tiles are closer together but the 
+            // items are apart (and also add header space)). 
+            // After defining and finalizing the pool layouts I've measured the memory and optimized allocations of the whole pool into one large block for all its tiles and items.
+            
+            const size_t lign64 = std::hardware_destructive_interference_size;// [tdbe] it's 64 bytes on x86-64 (MSVC default `new` is 16 bytes)
+            const size_t tileSizeInBytes = (size_t)tileSize * sizeof(T);
+            const size_t strideMod = tileSizeInBytes % lign64;
+            tileStridedSizeInBytes = tileSizeInBytes + (strideMod > 0 ? lign64 - strideMod : 0);// [tdbe] I round up to the nearest multiple of lign64
+            // [tdbe] I allocate (but not construct) the whole pool in one block to avoid cache-incoherent allocator fragmentation and extra allocation headers, 
+            // plus make the start of the allocation be a e.g. 64 byte divisible address (64-byte-align it) (L1 cache lines usually are 64 bytes long, SIMD prefetch, spatial locality etc)
+            // Note: We're calling the global ::operator new[] so the compiler doesn't prioritize and freak out over what destructor variants we may or may not have for our types and constructor.
+            memoryArena = static_cast<T*>(::operator new[]((size_t)tileCount * tileStridedSizeInBytes, std::align_val_t{lign64}));
             for (uint32_t tileIdx = 0; tileIdx < tileCount; tileIdx++)
             {
                 items[tileIdx].resize(tileSize, nullptr);
-                T* block = new T[tileSize];
+                // [tdbe] TL;DR: we replace the T* block = new T[tileSize]; with a fancy direct control contiguous version.
+                // [tdbe] To be clear, we reserved the memory arena above, and then in the loop here we define a block portion matching our tile, as an address.
+                // [tdbe] Newb-friendly note: char* is the smallest pointer size, used as a generic ptr convention, we need something pointing to the beginning of the arena + offset.
+                const size_t offset = (size_t)tileIdx * tileStridedSizeInBytes;
+                T* block = reinterpret_cast<T*>(reinterpret_cast<char*>(memoryArena) + offset);
                 for (uint32_t i = 0; i < tileSize; i++)
                 {
-                    items[tileIdx][i] = block[i];
+                    // [tdbe] To be clear, we reserve the memory arena above, and then in the loop here we tell the `::new` to construct at the `&block[i]` which otherwise is allocated gibberish.
+                    items[tileIdx][i] = ::new (static_cast<void*>(&block[i])) T();
                     GameDataId* gid = static_cast<GameDataId*>(items[tileIdx][i]);
                     gid->id.worldIndex = worldIndex;
                     gid->id.typeUID = typeUID;
@@ -292,9 +311,68 @@ namespace Game
                             util::ToString(maxPossiblePoolSize) + "\", world: " + util::ToString(worldIndex) + ", typeUID: \"" + util::ToString(typeUID) + "_" + topTypeStr +
                             "\", typeVersion: " + util::ToString(typeVersion) + ", nextFreshTile: " + util::ToString(nextFreshTile.load()) +", T: " +
                             typeid(T).name() + ", tiles: " + util::ToString(tileCount) + ", tileSize: " + util::ToString(tileSize) + ", items.size(): "+util::ToString(items.size()));
+            #ifdef DEBUG_VERBOSE
+            MeasureAndPrintAllocationLayout();
+            #endif
         };
-
-        /// [tdbe] Actually dispose of the allocated data
+        #ifdef DEBUG_VERBOSE
+        void MeasureAndPrintAllocationLayout() const
+        {
+            size_t minStride = std::numeric_limits<size_t>::max(), maxStride = 0, exactPackedPairs = 0, totalPairs = 0;
+            size_t spanSum = 0, worstSpan = 0; 
+            uint32_t worstTile = 0;
+            size_t minLow = std::numeric_limits<size_t>::max(), maxHigh = 0;
+            size_t alignedStarts = 0, tilesMeasured = 0;
+            for (uint32_t tileIdx = 0; tileIdx < items.size(); tileIdx++)
+            {
+                if (items[tileIdx].empty()) 
+                    continue;
+                size_t prev = reinterpret_cast<size_t>(items[tileIdx][0]);
+                size_t low = prev, high = prev + sizeof(T);
+                tilesMeasured++;
+                if (prev % std::hardware_destructive_interference_size == 0) 
+                    alignedStarts++;
+                for (uint32_t i = 1; i < items[tileIdx].size(); i++)
+                {
+                    size_t current = reinterpret_cast<size_t>(items[tileIdx][i]);
+                    size_t stride = current > prev ? current - prev : prev - current;
+                    if (stride < minStride) 
+                        minStride = stride;
+                    if (stride > maxStride) 
+                        maxStride = stride;
+                    if (stride == sizeof(T)) 
+                        exactPackedPairs++;
+                    totalPairs++;
+                    if (current < low) 
+                        low = current;
+                    if (current + sizeof(T) > high) 
+                        high = current + sizeof(T);
+                    prev = current;
+                }
+                size_t span = high - low;
+                spanSum += span;
+                if (span > worstSpan) 
+                { 
+                    worstSpan = span; 
+                    worstTile = tileIdx; 
+                }
+                if (low < minLow) 
+                    minLow = low;
+                if (high > maxHigh) 
+                    maxHigh = high;
+            }
+            size_t idealTile = (size_t)tileSize * sizeof(T);
+            // [tdbe] with the memoryArena, the whole pool span == tileCount * tileStridedSizeInBytes which is also at least 3x more compact than the previoous allocation strategies.
+            util::DebugLog("[GameDataPool][Layout<" + topTypeStr + ">]  sizeof(T)(bytes): " + util::ToString(sizeof(T)) +
+                            ";\n\t\t  measured memory stride between items: min: " + util::ToString(minStride) + " vs max: " + util::ToString(maxStride) + " (min should be == max)"
+                            ";\n\t\t  exactPackedPairs (sequential item pairs) (no header waste, stride == sizeof(T)): " + util::ToString(exactPackedPairs) + " vs totalPairs: " + util::ToString(totalPairs) +
+                            ";\n\t\t  measured tile span avg: " + util::ToString(spanSum / items.size()) + " vs theoretical ideal: " + util::ToString(idealTile) +
+                            ";\n\t\t  worstTile: " + util::ToString(worstTile) + " ( worstSpan: " + util::ToString(worstSpan) + ")" +
+                            ";\n\t\t  measured whole pool span: " + util::ToString(maxHigh > minLow ? maxHigh - minLow : 0) + 
+                            ";\n\t\t  memoryArena size (tileCount * tileStridedSizeInBytes): " + util::ToString((size_t)tileCount * tileStridedSizeInBytes) + " (tileStridedSizeInBytes: " + util::ToString(tileStridedSizeInBytes) + ")" +
+                            ";\n\t\t  tile start addresses that are aligned: " + util::ToString(alignedStarts) + " vs all tiles in pool: " + util::ToString(tilesMeasured));
+        };
+        #endif
         ~TiledGameDataPool()
         {
             #ifdef DEBUG_VERBOSE
@@ -302,14 +380,16 @@ namespace Game
             #endif
             for (uint32_t tileIdx = 0; tileIdx < items.size(); tileIdx++)
             {
+                if (items[tileIdx].empty()) 
+                    continue;
+                    
+                T* block = items[tileIdx][0];// [tdbe] points to the memoryArena
                 for (uint32_t i = 0; i < items[tileIdx].size(); i++)
-                {
-                    if (items[tileIdx][i] != nullptr)
-                    {
-                        delete items[tileIdx][i];
-                    }
-                }
+                    block[i].~T();
             }
+            // [tdbe] calling delete via the operator directly doesn't call the destructor, so I called the destructors above
+            if (memoryArena != nullptr)
+                ::operator delete[](memoryArena, std::align_val_t{std::hardware_destructive_interference_size});
             items.clear();
             #ifdef DEBUG_VERBOSE
             util::DebugLog("[~GameDataPool][Destructed<" + topTypeStr + ">] and all its heap items.\n");
@@ -334,6 +414,10 @@ namespace Game
         /// [tdbe] 1 means no split. Splits the pool into "chunks" of fixed element count size.
         uint32_t tileSize = 1u;
         uint32_t tileCount = 0u;
+        /// [tdbe] a single large piece of preallocated memory for all tiles and items of this pool.
+        T* memoryArena = nullptr;
+        /// [tdbe] tileSize * sizeof(T) and also rounded up to a multiple of the cache line size, so every tile start is e.g. 64-byte aligned.
+        size_t tileStridedSizeInBytes = 0u;
         
         enum SpotInPool
         {

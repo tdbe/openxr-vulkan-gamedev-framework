@@ -97,7 +97,10 @@ namespace Game
             static const uint32_t LIGHTS_COUNT = 10;// [tdbe] remember to change LIGHT_COUNT in _Lighting.glsl, and maybe in CLight.vert and LightTentacle.vert
             static const uint32_t DEFAULT_COMPONENTS_PER_GAME_ENTITY_OBJECT = 16;
             static const uint32_t MAX_PLAYER_OBJECTS = 1;
-            static const uint16_t POOL_TILE_DEFAULT_SIZE = 128;
+            /// [tdbe] I believe unity ECS has 16kb chunk sizes and a max of 128 entities per chunk.
+            /// For 64 elements per chunk, I currently get 5-24 kb per chunk in the various pools and tables, 
+            /// and if you add together the same chunk across all components an entity can posess, it can be 30-40kb
+            static const uint16_t POOL_TILE_DEFAULT_SIZE = 64;
         } AllocationMagicNumbers;
 
 #pragma region GameWorld        

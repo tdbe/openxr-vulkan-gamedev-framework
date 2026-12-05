@@ -1,4 +1,5 @@
 #pragma once
+#include <new>// [tdbe] C++17 extended 64-byte aligned version of `new`
 #include <vector>
 #include <tuple>
 #include <array>
@@ -51,7 +52,7 @@ namespace Game
     /// </summary>
     ///
     /// NOT FOR: Shared Components (e.g. materials and meshes), or Sparse Components (e.g Lights).
-    /// FOR: Regular unique components and attributes e.g.:
+    /// FOR: Regular non-shared (single owner) components and attributes e.g.:
     ///     transform, parent, children, bounds, physicsbody, physicscolider, etc.
     /// <typeparam name="TypeX"> "where TypeX : derived from GameDataId" </typeparam>
     ///
@@ -547,14 +548,42 @@ namespace Game
                 subpool.Init(maxPossiblePoolSize, tileSize, tCount, typeUIDs[index++], typeVersion, worldIndex);// the tuple default constructed the subpools
             });
             
+            // [tdbe] Allocation & contiguity: 
             // [tdbe] Construct the whole span. That's what we want for best-average-case gamedev/memory.
             // We also want each chunk for each Type to be allocated next to each other, so the whole archetype fits in cache.
+            
+            // [tdbe] Sequential new T[]/() heap allocations weren't good enough (at least 3x larger than ideal) in both the case when I allocate 
+            // a whole tile at a time (tiles come out gigabites apart) and when I allocate one item at a time in a loop (tiles are closer together but the 
+            // items are apart (and also add header space)). 
+            // After defining and finalizing the pool layouts I've measured the memory and optimized allocations of the whole pool into one large block 
+            // for all its subpools, tiles and items.
+            
+            // [tdbe] memoryArena archetype is imagined as "column major" (subpools go left to right, and the tiles along a column represent all components of the entities of that tile)
+            // item(subpool I, tile k, i) = memoryArena + k * columnStridedSizeInBytes + subpoolColumnOffsets[I] + i * sizeof(T_I)
+            size_t offsetSum = 0;
+            SumColumnOffsets(std::index_sequence_for<Types...>{}, offsetSum);// [tdbe] each tile of the same column (across subpools)
+            columnStridedSizeInBytes = offsetSum;
+            // [tdbe] I allocate (but not construct) the whole pool table in one block to avoid cache-incoherent allocator fragmentation and extra allocation headers, 
+            // plus we made the start of each tile's allocation be cache-line-aligned (L1 cache lines usually are 64 bytes long, SIMD prefetch, spatial locality etc)
+            // Note: We're calling the global ::operator new[] so the compiler doesn't prioritize and freak out over what destructor variants we may or may not have for our types and constructor.
+            memoryArena = ::operator new[]((size_t)tileCount * columnStridedSizeInBytes, 
+                                           std::align_val_t{std::hardware_destructive_interference_size});// [tdbe] it's 64 bytes on x86-64 (MSVC default `new` is 16 bytes)
+            util::DebugLog("[TiledGameDataPoolsTable][Layout]\t Contiguous & aligned memoryArena allocated: {" + util::ToString((size_t)tileCount * columnStridedSizeInBytes) + " bytes} = {" + 
+                            util::ToString(((double)tileCount * (double)columnStridedSizeInBytes) / (1024.0 * 1024.0)) + " MB}; columnStridedSizeInBytes: " + util::ToString(columnStridedSizeInBytes) + " (the per archetype-column of tiles).");
             for (uint32_t tileIdx = 0; tileIdx < tileCount; tileIdx++)
             {
-                VariadicIndexedLoopForSubpoolConstructor(std::index_sequence_for<Types...>{}, tileIdx);
+                // [tdbe] TL;DR: we replace the T* block = new T[tileSize]; with a fancy direct control contiguous version.
+                // [tdbe] To be clear, we reserved the memory arena above, and then in the loops from here we define a block portions matching our tiles, as addresses, to reinterpret and construct into.
+                // [tdbe] Newb-friendly note: char* is the smallest pointer size, used as a generic ptr convention, we need something pointing to the beginning of the arena + offset.
+                const size_t offset = (size_t)tileIdx * columnStridedSizeInBytes;
+                char* currentColumnBasePointerInMemoryArena = static_cast<char*>(memoryArena) + offset;
+                VariadicIndexedLoopForSubpoolConstructor(std::index_sequence_for<Types...>{}, tileIdx, currentColumnBasePointerInMemoryArena);
             }
-            util::DebugLog("[TiledGameDataPools]\t Constructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + " and all its subpools and heap items.");
-            util::DebugLog("\n[TiledGameDataPools]\t----------------------------------------------------\n");
+            util::DebugLog("[TiledGameDataPoolsTable]\t Constructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + " and all its subpools and heap items.");
+            #ifdef DEBUG_VERBOSE
+            MeasureAndPrintAllocationLayout();
+            #endif
+            util::DebugLog("\n[TiledGameDataPoolsTable]\t----------------------------------------------------\n");
         };
 
         ~TiledGameDataPoolsTable()
@@ -566,16 +595,17 @@ namespace Game
             {
                 for (uint32_t tileIdx = 0; tileIdx < subpool.items.size(); tileIdx++)
                 {
-                    for (uint32_t i = 0; i < subpool.items[tileIdx].size(); i++)
-                    {
-                        if (subpool.items[tileIdx][i] != nullptr)
-                        {
-                            delete subpool.items[tileIdx][i];
-                        }
-                    }
+                    if (subpool.items[tileIdx].empty()) 
+                        continue;
+                    auto* block = subpool.items[tileIdx][0];// [tdbe] points to the memoryArena
+                    // [tdbe] I use std::destroy_n instead of a for loop because I don't have a T to do block[i].~T()
+                    std::destroy_n(block, subpool.items[tileIdx].size());
                 }
                 subpool.items.clear();
             });
+            // [tdbe] calling delete via the operator directly doesn't call the destructor, so I called the destructors above
+            if (memoryArena != nullptr)
+                ::operator delete[](memoryArena, std::align_val_t{std::hardware_destructive_interference_size});
             archetypeMask = 0ULL;
             #ifdef DEBUG_VERBOSE
             util::DebugLog("[~TiledGameDataPoolsTable][Destructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + "] and all its subpools and heap items.\n");
@@ -608,7 +638,14 @@ namespace Game
             uint32_t tileSize = 1u;
             /// [tdbe] how many tiles in each subpool
             uint32_t tileCount = 0u;
-    
+            /// [tdbe] a single large piece of preallocated memory for all tiles and items of this pool.
+            void* memoryArena = nullptr;
+            /// [tdbe] sum of all subpools' tile sizes (the bytes of one "archetype column" (all components of one tile))
+            /// plus also rounded up to a multiple of the cache line size, so every tile start is e.g. 64-byte aligned. 
+            size_t columnStridedSizeInBytes = 0u;
+            /// [tdbe] byte offset of each subpool's tile of a column (prefix sums, filled with <see cref="SumColumnOffsets"/>).
+            std::array<size_t, sizeof...(Types)> subpoolColumnOffsets{};
+            
             /// [tdbe] which types are in this pool
             uint64_t archetypeMask = 0ULL;
             /// [tdbe] in case we have multiple pools of the exact same type(s), or if we swap pools of the same type(s)
@@ -616,25 +653,48 @@ namespace Game
             /// [tdbe] which game world this pool belongs to
             int16_t worldIndex = 0;
 
+            /// [tdbe] num bytes of a tile of the I-th subpool. And also padded (rounded up) to a multiple of the cache line
+            /// so every subpool's tile starts on a e.g. 64 byte divisible address (64-byte-align it) (L1 cache lines usually are 64 bytes long, SIMD prefetch, spatial locality etc.)
+            template <std::size_t I> size_t GetSubpoolTileBytes() const
+            {
+                using T = typename std::tuple_element<I, std::tuple<Types...>>::type;
+                constexpr size_t lign64 = std::hardware_destructive_interference_size;// [tdbe] it's 64 bytes on x86-64 (MSVC default `new` is 16 bytes)                
+                const size_t tileSizeInBytes = (size_t)tileSize * sizeof(T);
+                const size_t strideMod = tileSizeInBytes % lign64;
+                return tileSizeInBytes + (strideMod > 0 ? lign64 - strideMod : 0);// [tdbe] I round up to the nearest multiple of lign64
+            };
+
+            /// [tdbe] subpoolColumnOffsets[I] = summing up the byte positions of subpool tiles across I's (across a column) to get the <see cref="columnStridedSizeInBytes"/>.
+            template <std::size_t... Is> void SumColumnOffsets(std::index_sequence<Is...>, size_t& offsetSum)
+            {
+                ((subpoolColumnOffsets[Is] = offsetSum, offsetSum += GetSubpoolTileBytes<Is>()), ...);  // C++17 fold expression
+            };
+
             /// [tdbe] this ... business is an intermediary step to unpack over variadic type indices and loop,
             /// that helps us have a variadic tuple and also heap allocate in the specific chunk coherent order we need.
-            template <std::size_t... Is> void VariadicIndexedLoopForSubpoolConstructor(std::index_sequence<Is...>, const uint32_t tileIdx)
+            template <std::size_t... Is> void VariadicIndexedLoopForSubpoolConstructor(std::index_sequence<Is...>, 
+                                                                                        const uint32_t tileIdx, 
+                                                                                        char* const currentColumnBasePointerInMemoryArena)
             {
                 // For each index I in {0,1,2,...}, do:
-                (VariadicSubpoolConstructor<Is>(tileIdx), ...);  // C++17 fold expression
+                (VariadicSubpoolConstructor<Is>(tileIdx, currentColumnBasePointerInMemoryArena), ...);  // C++17 fold expression
             };
 
             /// [tdbe] here we continue our constructor while having the I-th variadic type (we specifically know we're on vector<Types[I]*>)
-            template <std::size_t I> void VariadicSubpoolConstructor(const uint32_t tileIdx)
+            template <std::size_t I> void VariadicSubpoolConstructor(const uint32_t tileIdx, char* const currentColumnBasePointerInMemoryArena)
             {
                 using T = typename std::tuple_element<I, std::tuple<Types...>>::type;
-                auto& subpool = std::get<I>(items);// [tdbe] get the I-th subpool<T*>. I needs to be a compile time constant.
+                auto& subpool = std::get<I>(subpools);// [tdbe] get the I-th subpool<T*>. I needs to be a compile time constant.
                 
-                subpool.items[tileIdx].resize(tileSize, nullptr);
-		T* block = new T[tileSize];
+                subpool.items[tileIdx].resize(tileSize, nullptr);                
+                // [tdbe] TL;DR: we replace the T* block = new T[tileSize]; with a fancy direct control contiguous version.
+                // [tdbe] To be clear, we reserved the memory arena already, and then in the loop here we define a block portion matching our tile, as an address.
+                // [tdbe] Newb-friendly note: the char* ptr is the smallest pointer size, used as a generic ptr convention, we need something pointing to the beginning of the arena + offset.
+                T* block = reinterpret_cast<T*>(currentColumnBasePointerInMemoryArena + subpoolColumnOffsets[I]);
                 for (uint32_t i = 0; i < tileSize; i++)
                 {
-                    subpool.items[tileIdx][i] = block[i];
+                    // [tdbe] To be clear, we reserved the memory arena already, and then in the loop here we tell the `::new` to construct at the `&block[i]` which otherwise is allocated gibberish.
+                    subpool.items[tileIdx][i] = ::new (static_cast<void*>(&block[i])) T();
                     GameDataId* gid = static_cast<GameDataId*>(subpool.items[tileIdx][i]);
                     gid->id.worldIndex = worldIndex;
                     gid->id.typeUID = subpool.GetTypeUID();
@@ -655,5 +715,94 @@ namespace Game
                                 ", tileSize: " + util::ToString(tileSize) + 
                                 ", subpool.items.size(): "+util::ToString(subpool.items.size()));
             };
+            #ifdef DEBUG_VERBOSE
+            /// [tdbe] For the given tile, compute each subpool's address range [low, high] and its ideal size.
+            template <std::size_t I> void MeasureSubpoolBounds(const uint32_t tileIdx, size_t* lows, size_t* highs, size_t* ideals) const
+            {
+                using T = typename std::tuple_element<I, std::tuple<Types...>>::type;
+                auto& subpool = std::get<I>(subpools);
+                lows[I] = std::numeric_limits<size_t>::max(); 
+                highs[I] = 0; 
+                ideals[I] = (size_t)tileSize * sizeof(T);
+                for (uint32_t i = 0; i < subpool.items[tileIdx].size(); i++)
+                {
+                    size_t a = reinterpret_cast<size_t>(subpool.items[tileIdx][i]);
+                    if (a < lows[I]) 
+                        lows[I] = a;
+                    if (a + sizeof(T) > highs[I]) 
+                        highs[I] = a + sizeof(T);
+                }
+            };
+
+            /// [tdbe] It's <see cref="VariadicIndexedLoopForSubpoolConstructor"/> but for measurement
+            template <std::size_t... Is> void Measurecolumn(std::index_sequence<Is...>, const uint32_t tileIdx, size_t* lows, size_t* highs, size_t* ideals) const
+            {
+                ((MeasureSubpoolBounds<Is>(tileIdx, lows, highs, ideals)), ...);
+            };
+
+            template <std::size_t I> void MeasureLogSubpoolBytes() const
+            {
+                using T = typename std::tuple_element<I, std::tuple<Types...>>::type;
+                auto& subpool = std::get<I>(subpools);
+                size_t tileBytes = (size_t)tileSize * sizeof(T);
+                util::DebugLog("[PoolsTable][Layout]  Subpool " + util::ToString((size_t)I) + " <" + subpool.GetTopTypeStr() + "> sizeof(T)(bytes): " + util::ToString(sizeof(T)) + 
+                                "; 1 tile: {" + util::ToString(tileBytes) + " bytes} = {" + util::ToString((double)tileBytes / 1024.0) + " KB}" +
+                                "; whole subpool: {" + util::ToString(tileBytes * (size_t)tileCount) + " bytes} = {" + util::ToString((double)(tileBytes * (size_t)tileCount) / (1024.0 * 1024.0)) + "} MB");
+            };
+
+            template <std::size_t... Is> void MeasureBytesOverSubpools(std::index_sequence<Is...>) const
+            {
+                ((MeasureLogSubpoolBytes<Is>()), ...);
+            };
+            
+            // [tdbe] Verifying whether the pool tiles, subpools, and while table is properly allocated contiguously in memory and cache line aligned. 
+            // Also calculating the sizes of a "column": a tile at same tileIndex from every subpool, put together (aka what the cache would load to process a chunk of entities with all their components).
+            void MeasureAndPrintAllocationLayout() const
+            {
+                constexpr std::size_t numSubpools = sizeof...(Types);
+                size_t lows[numSubpools], highs[numSubpools], ideals[numSubpools];
+                size_t gapSum = 0, gapMax = 0, gaps = 0, spanSum = 0, idealSum = 0;
+                size_t alignedStarts = 0, subpoolTilesMeasured = 0;
+                size_t minLow = std::numeric_limits<size_t>::max(), maxHigh = 0;
+
+                for (uint32_t tileIdx = 0; tileIdx < tileCount; tileIdx++)
+                {
+                    Measurecolumn(std::index_sequence_for<Types...>{}, tileIdx, lows, highs, ideals);
+                    for (std::size_t s = 0; s < numSubpools; s++)
+                    {
+                        if (highs[s] == 0) 
+                            continue;
+                        spanSum += highs[s] - lows[s]; 
+                        idealSum += ideals[s];
+                        subpoolTilesMeasured++;
+                        if (lows[s] % std::hardware_destructive_interference_size == 0) 
+                            alignedStarts++;
+                        if (lows[s] < minLow) 
+                            minLow = lows[s];
+                        if (highs[s] > maxHigh) 
+                            maxHigh = highs[s];
+                        if (s > 0 && highs[s-1] != 0)
+                        {
+                            // [tdbe] with the memoryArena this gap is now only the padding between tiles of the same column (0-63 bytes) (among kilobytes of data)
+                            size_t gap = lows[s] > highs[s-1] ? lows[s] - highs[s-1] : highs[s-1] - lows[s];
+                            if (gap > gapMax) 
+                                gapMax = gap;
+                            gapSum += gap; 
+                            gaps++;
+                        }
+                    }
+                }
+                MeasureBytesOverSubpools(std::index_sequence_for<Types...>{});
+                size_t columnSizeInBytes = ((sizeof(Types) * (size_t)tileSize) + ...);// neat C++17 fold to sum over all Types
+                util::DebugLog("[PoolsTable][Layout]  One \"archetype chunk\" aka \"table column\" (aka e.g. subpool_0 tile_0 + s_1 t_0 + s_2 t_0 together): {" + util::ToString(columnSizeInBytes) + " bytes} = {" + util::ToString((double)columnSizeInBytes / 1024.0) + 
+                                " KB}; all columns: {" + util::ToString(((size_t)columnSizeInBytes * tileCount) / (1024.0 * 1024.0)) + " MB}");
+                util::DebugLog("[PoolsTable][Layout]  Subpools: " + util::ToString(numSubpools) + ", tiles: " + util::ToString(tileCount) + ", Bytes: "
+                                ";\n\t\t\t  measured sum of intra-subpool memory spans column: "+util::ToString(spanSum)+" vs theoretical ideal sum: "+util::ToString(idealSum)+" (got extra headers or gaps?): " + util::ToString(spanSum - idealSum) +
+                                ";\n\t\t\t  measured cross-subpool columnGap average: " + util::ToString(gaps ? gapSum / gaps : 0) + " vs max: " + util::ToString(gapMax) + " (alignment or padding gaps)" +
+                                ";\n\t\t\t  measured whole table span: " + util::ToString(maxHigh > minLow ? maxHigh - minLow : 0) + " vs tileCount * columnStridedSizeInBytes: " + util::ToString((size_t)tileCount * columnStridedSizeInBytes) + 
+                                ";\n\t\t\t  (columnStridedSizeInBytes: " + util::ToString(columnStridedSizeInBytes) + ", vs unaligned columnSizeInBytes: " + util::ToString(columnSizeInBytes) + " (if we start aligned and allocated monolithically, they should be identical))" +
+                                ";\n\t\t\t  tile start addresses that are aligned: " + util::ToString(alignedStarts) + " vs all tiles in a subpool: " + util::ToString(subpoolTilesMeasured) + " (all subpools have same num tiles (row), we already measured the column)");
+            };
+            #endif
     };
 }
