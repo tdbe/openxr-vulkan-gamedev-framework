@@ -82,12 +82,12 @@ void GameEntity::NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage)
 
 void Game::GameEntity::SetEnabled(bool enabled)
 {
-    this->isEnabled = enabled;
+    isEnabled = enabled;
 }
 
 bool Game::GameEntity::IsEnabled() const
 {
-    return this->isEnabled;
+    return isEnabled;
 }
 
 std::vector<GameDataId::ID> GameEntity::GetAllComponentIDs() const

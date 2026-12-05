@@ -14,21 +14,14 @@ namespace Game
     struct CMaterial : public GameComponent
     {
       public:
-
-        DynamicMaterialUniformData dynamicUniformData = {};
+        static inline const std::string DEFAULT_VERT_SHADER_NAME = "shaders/Diffuse.vert.spv";
+        static inline const std::string DEFAULT_FRAG_SHADER_NAME = "shaders/Diffuse.frag.spv";
         
-        /// [tdbe] gl_InstanceIndex in the shader
-        uint32_t instanceCount = 1u;
-        /// [tdbe] starting value of gl_InstanceIndex in the shader
-        uint32_t firstInstance = 0u;
-        
-        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process is started.
-        /// So define how your material is blended, culled etc, before the game starts, before we create the <see cref="Renderer"/>.
-        PipelineMaterialPayload pipelineData = {};
-        
-        const std::string GetVertShaderName() const;
-        const std::string GetFragShaderName() const;
+        const std::string& GetVertShaderName() const;
+        const std::string& GetFragShaderName() const;
+        /// [tdbe] <see cref="GameData::shaderHashedPathNames"/>
         void SetVertShaderName(std::string newVertShader);
+        /// [tdbe] <see cref="GameData::shaderHashedPathNames"/>
         void SetFragShaderName(std::string newFragShader);
         
         Pipeline* GetPipeline();
@@ -44,18 +37,14 @@ namespace Game
             return id.version != GameComponent::FREE && isVisible;
         };
 
-        std::vector<GameEntity*> GetOwners() const
+        virtual const std::span<GameDataId::ID> GetOwnerIDs() override
         {
-            const std::vector<GameDataId::ID>& ownerIDs = GetOwnerIDs();
-            std::vector<GameEntity*> foundVec;
-            foundVec.reserve(ownerIDs.size());
-            for (GameDataId::ID entId : ownerIDs)
-            {
-                auto comp = GameData::Instance().GetEntity(entId);
-                foundVec.emplace_back(comp);
-            }
-            return foundVec;
+            return std::span<GameDataId::ID>(owners);
         };
+        virtual size_t CountValidOwners() const override;
+        virtual void AddOwnerId(GameDataId::ID owner) override;
+        virtual void ClearOwnerId(GameDataId::ID owner) override;
+        virtual void ClearOwnerIds() override;
 
         /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
         /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
@@ -67,8 +56,8 @@ namespace Game
             #endif
             GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
             dynamicUniformData = {};
-            vertShaderName = "shaders/Diffuse.vert.spv";
-            fragShaderName = "shaders/Diffuse.frag.spv";
+            vertShaderHashedName = GameData::Instance().shaderHashedPathNames.right.at(DEFAULT_VERT_SHADER_NAME);
+            fragShaderHashedName = GameData::Instance().shaderHashedPathNames.right.at(DEFAULT_FRAG_SHADER_NAME);
             pipelineData = {};
             pipeline = nullptr;
             isVisible = true; // [tdbe] don't worry, items with empty versions don't get rendered
@@ -87,16 +76,39 @@ namespace Game
         };
         ~CMaterial() {};
 
-      private:
-        bool isVisible = true; // [tdbe] whether or not it will be rendered.
+    public:
+        DynamicMaterialUniformData dynamicUniformData = {};
         
-        // [tdbe] if you change any of the shaders, the renderer creates a new pipeline with the shaders when the <see cref="Renderer"/> process starts
-        std::string vertShaderName = "shaders/Diffuse.vert.spv";
-        std::string fragShaderName = "shaders/Diffuse.frag.spv";
-
+        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process is started. 
+        /// So define how your material is blended, culled etc, before the game starts, before we create the <see cref="Renderer"/>.
+        PipelineMaterialPayload pipelineData = {};
+        
+        /// [tdbe] gl_InstanceIndex in the shader.
+        /// [tdbe] memory layout: deliberately here; pipelineData is 44 bytes so there's a free 4-byte padding hole right after it,
+        /// filling it shrinks CMaterial from 256 to 248 bytes (the <see cref="owners"/> vector needs 8-byte alignment).
+        uint32_t instanceCount = 1u;
+        
+    private:
+        /// [tdbe] Shared Component owners. (the base class only stores one inline owner)
+        /// At some stage of the frame, owners can expire, and this must be updated, <see cref="ClearOwnerId"/>, <see cref="NotifyItemCleared"/>.
+        std::vector<GameDataId::ID> owners;
+    
         /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process gets started. 
         /// Wraps a <see cref="vkPipeline"/>; 
         /// A pipeline can be and is shared between materials which use the same shader / blend modes etc.
         Pipeline* pipeline = nullptr;
+        
+        // [tdbe] if you change any of the shaders, the renderer creates a new pipeline with the shaders when the <see cref="Renderer"/> process starts
+        // [tdbe] <see cref="GameData::shaderHashedPathNames"/>
+        size_t vertShaderHashedName;
+        size_t fragShaderHashedName;
+        
+    public:
+        /// [tdbe] starting value of gl_InstanceIndex in the shader
+        uint32_t firstInstance = 0u;
+        
+    private:    
+        /// [tdbe] whether or not it will be rendered.
+        bool isVisible = true;
     };
 }

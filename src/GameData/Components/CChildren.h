@@ -6,8 +6,8 @@
 
 namespace Game
 {
-	/// [tdbe] CChildren component for entity hierarchy. 
-    /// Instead of this, query entities (e.g. run jobs on chunks checking entities' archetypes for parent, get parent id"), 
+	/// [tdbe] TODO: deprecate and replace with a hierarchy cache system: CChildren component for entity hierarchy. 
+    /// Instead of this, query entities (e.g. run jobs on chunks checking entities' archetypes for whether they have parent and get parent's id), 
     /// otherwse you'd just iterate through 100% cache-miss children of children.
     /// Related to <see cref="Parent"/>.
     /// [tdbe] Note: this is mainly for crawling animated character hierarchies, conveniently knowing relationships, legacy OOP. 
@@ -15,8 +15,6 @@ namespace Game
 	/// [RequireOwnerRestriction(1)]
 	struct CChildren : public GameComponent
 	{
-		GameEntity* GetOwner() const;
-                
         /// [tdbe] Note: this is for knowing relationships. If you want performance,
         /// you need to run a job over the entity pool with a command buffer, 
         /// don't just iterate over 100% cache-miss children.
@@ -44,7 +42,7 @@ namespace Game
 			return children->contains(childId);
 		};
 
-        /// [tdbe] ecs performance & racing warning: <param name="ripple"> also calls <see cref="AddOwnerToParentOfChild"/></param>
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: <param name="ripple"> also calls <see cref="AddOwnerToParentOfChild"/></param>
 		void AddChild(const GameDataId::ID newChildId, bool ripple = true)
 		{
 			if (children->contains(newChildId))
@@ -54,7 +52,7 @@ namespace Game
                 AddOwnerToParentOfChild(newChildId);
 		};
         
-        /// [tdbe] ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromParentOfChild"/></param>
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromParentOfChild"/></param>
         void ClearChild(const GameDataId::ID childId, bool ripple = true)
 		{
             if(!HasChild(childId))
@@ -67,15 +65,15 @@ namespace Game
 			children->erase(childId);
 		};
 
-        /// [tdbe] ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromParentOfChildren"/></param>
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: <param name="ripple"> also calls <see cref="RemoveOwnerFromParentOfChildren"/></param>
 		void ClearChildren(bool ripple = true)
 		{
             if(ripple)
                 RemoveOwnerFromParentOfChildren();
-			children->clear();
+            children->clear();
 		};
         
-        /// [tdbe] ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ECS Note: this can and will be called from within a thread. (the thread running on this item's chunk)
         /// so for every unsafe operation (modifying dependencies external to this compinent), queue a ECB command!
         virtual void NotifyItemCleared(bool unsafe, bool clearDataLoadedFromStorage = false) override
         {
@@ -92,15 +90,15 @@ namespace Game
         ~CChildren();
             
       private:
-        /// [tdbe] ecs performance & racing warning: This is an immediate way to jump to 
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: This is an immediate way to jump to 
 		/// the child entity's Parent component and set itself to as the parent.
         void AddOwnerToParentOfChild(const GameDataId::ID childId);
         
-        /// [tdbe] ecs performance & racing warning: This is an immediate way to jump to 
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: This is an immediate way to jump to 
 		/// the child entity's Parent component and remove itself.
         void RemoveOwnerFromParentOfChild(const GameDataId::ID childId);
         
-        /// [tdbe] ecs performance & racing warning: This is an immediate way to jump to 
+        /// [tdbe] TODO: deprecate and replace with a hierarchy cache system: ecs performance & racing warning: This is an immediate way to jump to 
 		/// the children entity's' Parent components and remove itself.
         void RemoveOwnerFromParentOfChildren();
 

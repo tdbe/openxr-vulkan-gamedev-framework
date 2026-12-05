@@ -123,14 +123,16 @@ namespace Game
         virtual ~GameEntity() {};
 
       private:
-        /// [tdbe] e.g. whether or not it will be part of the active game. Some components also have an isVisible.
-        bool isEnabled = true; 
         /// [tdbe] which component types are on this entity
         uint64_t archetypeMask = 0ULL;
 
         /// [tdbe] References for immediate/scripting convenience. An entity usually has just a few (e.g. 4-12) components (max 64).
         /// NOTE: each must be marked as free, e.g. via <see cref="NotifyItemCleared"/>.
+        /// TODO: deprecate and replace with a hierarchy cache system
         std::vector<GameDataId::ID> components;
+        
+        /// [tdbe] e.g. whether or not it will be part of the active game. Some components also have an isVisible.
+        bool isEnabled = true; 
         /// [tdbe] Also find anyone that caches our ID and clear it (e.g. our components have set us as their owner), and any lone component that would be left dangling.
         /// NOTE: if this entity has dependencies outside of the immediate memory chunks, and you wanted to be maximally efficient clearing millions of items, 
         /// you wouldn't hop around memory with this function, you'd instead construct some global command buffers marking all the entities 

@@ -12,17 +12,6 @@ CParent::CParent(GameDataId::ID id, GameDataId::ID owner) : GameComponent(id, ow
     parentId = GameDataId::ID();
 }
 
-GameEntity* CParent::GetOwner() const
-{
-    std::vector<GameDataId::ID> ownerIDs = GetOwnerIDs();
-    GameEntity* found = nullptr;
-    if(!ownerIDs[0].IsCleared())
-    {
-        found = GameData::Instance().GetEntity(ownerIDs[0]);
-    }
-    return found;
-}
-
 void CParent::SetParent(GameDataId::ID newParentId, bool ripple)
 {
     if (parentId == newParentId)
@@ -38,9 +27,9 @@ void CParent::SetParent(GameDataId::ID newParentId, bool ripple)
         AddOwnerToChildrenOfParent();
         
     // [tdbe] must update the CTransform Local TRS (position (translation), rotation, scale)
-    auto owner = GameData::Instance().GetEntity(GetOwner()->id);
+    const auto owner = GameData::Instance().GetEntity(GetOwner()->id);
     auto myTransform = owner->GetComponentByTypeIndex<CTransform>();
-    auto parentTransform = GameData::Instance().GetEntity(parentId)->GetComponentByTypeIndex<CTransform>();
+    const auto parentTransform = GameData::Instance().GetEntity(parentId)->GetComponentByTypeIndex<CTransform>();
     myTransform->OnParentWorldPoseUpdated(parentTransform->GetWorldPose());
 }
 
@@ -51,7 +40,7 @@ void CParent::ClearParent(bool ripple)
     parentId = GameDataId::ID();
     
     // [tdbe] must update the CTransform Local TRS (position (translation), rotation, scale)
-    auto owner = GameData::Instance().GetEntity(GetOwner()->id);
+    const auto owner = GameData::Instance().GetEntity(GetOwner()->id);
     auto myTransform = owner->GetComponentByTypeIndex<CTransform>();
     myTransform->OnUnparent();
 }
@@ -59,7 +48,7 @@ void CParent::ClearParent(bool ripple)
 
 void CParent::RemoveOwnerFromChildrenOfParent()
 {
-    GameEntity* owner = GetOwner();
+    const GameEntity* owner = GetOwner();
     auto childrenComponentOfParentEntity = 
         GameData::Instance().GetEntity(parentId)->GetComponentByTypeIndex<CChildren>();
     if(childrenComponentOfParentEntity->HasChild(owner->id))
@@ -71,7 +60,7 @@ void CParent::RemoveOwnerFromChildrenOfParent()
 
 void CParent::AddOwnerToChildrenOfParent()
 {
-    GameEntity* owner = GetOwner();
+    const GameEntity* owner = GetOwner();
     auto childrenComponentOfParentEntity = 
         GameData::Instance().GetEntity(parentId)->GetComponentByTypeIndex<CChildren>();
     // [tdbe] don't ripple: don't loop back to here.

@@ -10,17 +10,6 @@ namespace Game
     /// [RequireOwnerRestriction(1)]
 	struct CTransform : public GameComponent
 	{
-        GameEntity* GetOwner() const
-        {
-            std::vector<GameDataId::ID> ownerIDs = GetOwnerIDs();
-            GameEntity* found = nullptr;
-            if(!ownerIDs[0].IsCleared())
-            {
-                found = GameData::Instance().GetEntity(ownerIDs[0]);
-            }
-            return found;
-        };
-        
         /// [tdbe] Automatically updates the <see cref="localPose"/>. There is no stored worldPose. 
         /// <see cref="localPose"/> is king + the <see cref="cachedParentWorldPose"/>, because of the <see cref="SystemTransformPropagation"/>.
         void SetWorldPose(util::Posef newWorldPose)

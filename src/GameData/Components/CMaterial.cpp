@@ -26,14 +26,14 @@ std::string CMaterial::GetName() const
         return "NO_NAME_MATERIAL";
 }
 
-const std::string CMaterial::GetVertShaderName() const
+const std::string& CMaterial::GetVertShaderName() const
 {
-    return vertShaderName;
+    return GameData::Instance().shaderHashedPathNames.left.at(vertShaderHashedName);
 }
 
-const std::string CMaterial::GetFragShaderName() const
+const std::string& CMaterial::GetFragShaderName() const
 {
-    return fragShaderName;
+    return GameData::Instance().shaderHashedPathNames.left.at(fragShaderHashedName);
 }
 
 void CMaterial::SetVertShaderName(std::string newVertShader)
@@ -43,7 +43,17 @@ void CMaterial::SetVertShaderName(std::string newVertShader)
                                             ">][SetVertShaderName]["+newVertShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
     }
     else{
-        vertShaderName = newVertShader;
+        size_t hash = std::hash<std::string>()(newVertShader);
+        vertShaderHashedName = hash;
+        auto itr = GameData::Instance().shaderHashedPathNames.left.find(hash);
+        if (itr != GameData::Instance().shaderHashedPathNames.left.end()) 
+        {
+            GameData::Instance().shaderHashedPathNames.left.replace_data(itr, newVertShader);
+        } 
+        else 
+        {
+            auto [itr, inserted] = GameData::Instance().shaderHashedPathNames.insert({hash, newVertShader});
+        }
     }
 }
 
@@ -54,7 +64,17 @@ void CMaterial::SetFragShaderName(std::string newFragShader)
                                             ">][SetFragShaderName]["+newFragShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
     }
     else{
-        fragShaderName = newFragShader;
+        size_t hash = std::hash<std::string>()(newFragShader);
+        fragShaderHashedName = hash;
+        auto itr = GameData::Instance().shaderHashedPathNames.left.find(hash);
+        if (itr != GameData::Instance().shaderHashedPathNames.left.end()) 
+        {
+            GameData::Instance().shaderHashedPathNames.left.replace_data(itr, newFragShader);
+        } 
+        else 
+        {
+            auto [itr, inserted] = GameData::Instance().shaderHashedPathNames.insert({hash, newFragShader});
+        }
     }
 }
 
@@ -63,8 +83,58 @@ Pipeline* CMaterial::GetPipeline()
     return pipeline;
 }
 
-
 void CMaterial::SetPipeline(Pipeline* pipeline)
 {
     this->pipeline = pipeline;
+}
+
+size_t CMaterial::CountValidOwners() const
+{
+    size_t count = 0;
+    for (size_t i = 0u; i < owners.size(); i++)
+    {
+        if (owners[i].version == GameDataId::FREE)
+            continue;
+        count++;
+    }
+    return count;
+}
+
+void CMaterial::AddOwnerId(GameDataId::ID owner)
+{
+    if (owner.IsCleared())
+        std::throw_with_nested(std::exception(
+            ("[CMaterial][AddOwnerId]\t You're trying to add an owner which is invalid (cleared): " +
+            owner.PrintGlobalUidToString() + " to Game Component: " + id.PrintGlobalUidToString() + ".")
+                .c_str()));
+
+    for (size_t i = 0u; i < owners.size(); i++)
+    {
+        if (owners[i].Equals(owner))
+        {
+            owners[i] = owner;
+            return;
+        }
+    }
+    owners.emplace_back(owner);
+    this->owner = owner;
+}
+
+void CMaterial::ClearOwnerId(GameDataId::ID owner)
+{
+    for (size_t i = 0u; i < owners.size(); i++)
+    {
+        if (owners[i].Equals(owner))
+        {
+            owners.erase(owners.begin() + i);
+            break;
+        }
+    }
+    this->owner = owners.empty() ? GameDataId::ID{} : owners.back();
+}
+
+void CMaterial::ClearOwnerIds()
+{
+    owners.clear();
+    this->owner = GameDataId::ID{};
 }
