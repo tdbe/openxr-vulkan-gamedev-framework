@@ -70,6 +70,10 @@ bool GameData::LoadGameWorlds()
     util::DebugLog("[Game][GameData][LoadGameWorlds]\t\t\t\t Loading Game World(s):");
     util::DebugLog("[Game][GameData][LoadGameWorlds]\t Loading, deserializing, creating pools for entities and components, hooking some events, creating some quick access maps:");
 
+    #ifdef DEBUG_VERBOSE
+    LogDataStructureSizes();
+    #endif
+
     mainEntityWorld = new GameWorld();
     npcEntitiesWorld = new GameWorld();
     vfxEntityWorld = new GameWorld();
