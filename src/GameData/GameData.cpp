@@ -84,6 +84,7 @@ bool GameData::LoadGameWorlds()
 
     bool success = true;
     success = success && LoadModels();
+    success = success && LoadShaders();
     success = success && LoadMaterials();
     success = success && LoadGameLights();
 
@@ -342,6 +343,19 @@ bool GameData::LoadModels()
 
     // [tdbe] NOTE: when you add a thing here, remember to check if it fits in AllocationMagicNumbers::MAX_XXXX 
     
+    return success;
+}
+
+bool GameData::LoadShaders()
+{
+    bool success = false;
+    // [tdbe] TODO: right now the loading is done by the Renderer's init, and the required shaders are named 
+    // during the <see cref=CMaterial"/> buildup in the scripted "Scene Setup" in Scripting.hpp.
+    if( CMaterial::DEFAULT_VERT_SHADER_NAME.empty() || CMaterial::DEFAULT_FRAG_SHADER_NAME.empty())
+        util::DebugError("[GameData][LoadShaders] these consts are not constexpr and they didn't get initialized at the right time.");
+    shaderHashedPathNames.insert({std::hash<std::string>()(CMaterial::DEFAULT_VERT_SHADER_NAME), CMaterial::DEFAULT_VERT_SHADER_NAME});
+    shaderHashedPathNames.insert({std::hash<std::string>()(CMaterial::DEFAULT_FRAG_SHADER_NAME), CMaterial::DEFAULT_FRAG_SHADER_NAME});
+    success = true;
     return success;
 }
 
@@ -1467,44 +1481,44 @@ bool Game::GameData::UnLoadGameWorlds(bool fast)
     UnhookOnGameObjectEvents();
     if(mainEntityWorld->entityArchetypePool != nullptr)
     {
-        mainEntityWorld->entityArchetypePool->ClearItems(true, fast);
+        mainEntityWorld->entityArchetypePool->ClearItems(fast);
         mainEntityWorld->entityArchetypePool = nullptr;
     }
     if(vfxEntityWorld->entityArchetypePool != nullptr)
     {
-        vfxEntityWorld->entityArchetypePool->ClearItems(true, fast);
+        vfxEntityWorld->entityArchetypePool->ClearItems(fast);
         vfxEntityWorld->entityArchetypePool = nullptr;
     }
 
     if(mainEntityWorld->modelComponents != nullptr)
     {
-        mainEntityWorld->modelComponents->ClearItems(true, fast);
+        mainEntityWorld->modelComponents->ClearItems(fast);
         mainEntityWorld->modelComponents = nullptr;
     }
     if(mainEntityWorld->materialComponents != nullptr)
     {
-        mainEntityWorld->materialComponents->ClearItems(true, fast);
+        mainEntityWorld->materialComponents->ClearItems(fast);
         mainEntityWorld->materialComponents = nullptr;
     }
     if(mainEntityWorld->lightComponents != nullptr)
     {
-        mainEntityWorld->lightComponents->ClearItems(true, fast);
+        mainEntityWorld->lightComponents->ClearItems(fast);
         mainEntityWorld->lightComponents = nullptr;
     }
     
     if(vfxEntityWorld->modelComponents != nullptr)
     {
-        vfxEntityWorld->modelComponents->ClearItems(true, fast);
+        vfxEntityWorld->modelComponents->ClearItems(fast);
         vfxEntityWorld->modelComponents = nullptr;
     }
     if(vfxEntityWorld->materialComponents != nullptr)
     {
-        vfxEntityWorld->materialComponents->ClearItems(true, fast);
+        vfxEntityWorld->materialComponents->ClearItems(fast);
         vfxEntityWorld->materialComponents = nullptr;
     }
     if(vfxEntityWorld->lightComponents != nullptr)
     {
-        vfxEntityWorld->lightComponents->ClearItems(true, fast);
+        vfxEntityWorld->lightComponents->ClearItems(fast);
         vfxEntityWorld->lightComponents = nullptr;
     }
     
@@ -1531,13 +1545,13 @@ void Game::GameData::DeleteEntityPools()
     bool fast = true;
     if(mainEntityWorld != nullptr && mainEntityWorld->entityArchetypePool != nullptr)
     {
-        mainEntityWorld->entityArchetypePool->ClearItems(true, fast);
+        mainEntityWorld->entityArchetypePool->ClearItems(fast);
         mainEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
         mainEntityWorld->entityArchetypePool = nullptr;
     }
     if(vfxEntityWorld != nullptr && vfxEntityWorld->entityArchetypePool != nullptr)
     {
-        vfxEntityWorld->entityArchetypePool->ClearItems(true, fast);
+        vfxEntityWorld->entityArchetypePool->ClearItems(fast);
         vfxEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
         vfxEntityWorld->entityArchetypePool = nullptr;
     }
@@ -1551,53 +1565,53 @@ void Game::GameData::DeleteComponentPools()
     {
         if(mainEntityWorld->entityArchetypePool != nullptr)
         {
-            mainEntityWorld->entityArchetypePool->ClearItems(true, fast);
+            mainEntityWorld->entityArchetypePool->ClearItems(fast);
             mainEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
             mainEntityWorld->entityArchetypePool = nullptr;
         }
         if(mainEntityWorld->modelComponents != nullptr)
         {
-            mainEntityWorld->modelComponents->ClearItems(true, fast);
+            mainEntityWorld->modelComponents->ClearItems(fast);
             mainEntityWorld->modelComponents->~TiledGameDataPool();
             mainEntityWorld->modelComponents = nullptr;
         }
         if(mainEntityWorld->materialComponents != nullptr)
         {
-            mainEntityWorld->materialComponents->ClearItems(true, fast);
+            mainEntityWorld->materialComponents->ClearItems(fast);
             mainEntityWorld->materialComponents->~TiledGameDataPoolsGroup();
             mainEntityWorld->materialComponents = nullptr;
         }
         if(mainEntityWorld->lightComponents != nullptr)
         {
-            mainEntityWorld->lightComponents->ClearItems(true, fast);
+            mainEntityWorld->lightComponents->ClearItems(fast);
             mainEntityWorld->lightComponents->~TiledGameDataPool();
             mainEntityWorld->lightComponents = nullptr;
         }
     }
-    
+
     if(vfxEntityWorld != nullptr)
     {
         if(vfxEntityWorld->entityArchetypePool != nullptr)
         {
-            vfxEntityWorld->entityArchetypePool->ClearItems(true, fast);
+            vfxEntityWorld->entityArchetypePool->ClearItems(fast);
             vfxEntityWorld->entityArchetypePool->~TiledGameDataPoolsTable();
             vfxEntityWorld->entityArchetypePool = nullptr;
         }
         if(vfxEntityWorld->modelComponents != nullptr)
         {
-            vfxEntityWorld->modelComponents->ClearItems(true, fast);
+            vfxEntityWorld->modelComponents->ClearItems(fast);
             vfxEntityWorld->modelComponents->~TiledGameDataPool();
             vfxEntityWorld->modelComponents = nullptr;
         }
         if(vfxEntityWorld->materialComponents != nullptr)
         {
-            vfxEntityWorld->materialComponents->ClearItems(true, fast);
+            vfxEntityWorld->materialComponents->ClearItems(fast);
             vfxEntityWorld->materialComponents->~TiledGameDataPoolsGroup();
             vfxEntityWorld->materialComponents = nullptr;
         }
         if(vfxEntityWorld->lightComponents != nullptr)
         {
-            vfxEntityWorld->lightComponents->ClearItems(true, fast);
+            vfxEntityWorld->lightComponents->ClearItems(fast);
             vfxEntityWorld->lightComponents->~TiledGameDataPool();
             vfxEntityWorld->lightComponents = nullptr;
         }

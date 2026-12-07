@@ -218,7 +218,7 @@ void LocomotionBehaviour::HandleVisualsState(const float deltaTime, const Inputs
         chaperoneSkyMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
         floorGridMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
 
-        printf("[LocomotionBehaviour][log] VisualsState::Start (anim: {%f})\n", chapLerpv);
+        util::DebugLog("[LocomotionBehaviour][log] VisualsState::Start (anim: "+util::ToString(chapLerpv)+")\n");
         if (autoTransition)
         {
             if (chapLerpv == chaperoneRingLowestBounceRadius)
@@ -248,8 +248,7 @@ void LocomotionBehaviour::HandleVisualsState(const float deltaTime, const Inputs
         chaperoneSkyMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
         floorGridMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
 
-        printf("[LocomotionBehaviour][log] VisualsState::Intro (anim: {%f}, chaperoneRingRadius: {%f})\n", chapLerpv,
-               chaperoneRingRadius);
+        util::DebugLog("[LocomotionBehaviour][log] VisualsState::Intro (anim: "+util::ToString(chapLerpv)+", chaperoneRingRadius: "+util::ToString(chaperoneRingRadius)+")\n");
         if (autoTransition)
         {
             if (chapLerpv == chaperoneRingRadius)
@@ -263,7 +262,7 @@ void LocomotionBehaviour::HandleVisualsState(const float deltaTime, const Inputs
     auto handleUpdateState = [&](bool autoTransition = true) 
     {
         // [tdbe] do some looping tunel-vision chaperone animation or just wait: actually I do it in the shader instead
-        // printf("[LocomotionBehaviour][log] VisualsState::Update\n");
+        // util::DebugLog("[LocomotionBehaviour][log] VisualsState::Update\n");
         if (autoTransition)
         {
             currentVisualsState = VisualsState::Outro;
@@ -291,8 +290,7 @@ void LocomotionBehaviour::HandleVisualsState(const float deltaTime, const Inputs
         chaperoneSkyMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
         floorGridMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
 
-        printf("[LocomotionBehaviour][log] VisualsState::Outro (anim: {%f}, chaperoneRingRadius: {%f})\n", chapLerpv,
-               chaperoneRingRadius);
+        util::DebugLog("[LocomotionBehaviour][log] VisualsState::Outro (anim: "+util::ToString(chapLerpv)+", chaperoneRingRadius: "+util::ToString(chaperoneRingRadius)+")\n");
         if (autoTransition)
         {
             if (chapLerpv == chaperoneRingHighestRadius)
@@ -320,7 +318,7 @@ void LocomotionBehaviour::HandleVisualsState(const float deltaTime, const Inputs
         chaperoneSkyMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
         floorGridMat->dynamicUniformData.perMaterialFragmentFlags.z = chaperoneFader;
 
-        printf("[LocomotionBehaviour][log] VisualsState::End\n");
+        util::DebugLog("[LocomotionBehaviour][log] VisualsState::End\n");
         if (autoTransition)
         {
             currentVisualsState = VisualsState::Clear;
@@ -391,7 +389,7 @@ void LocomotionBehaviour::HandleMovementState(const float deltaTime, const Input
         inputHaptics.RequestHapticFeedback(Inputspace::ControllerEnum::LEFT, 0.25, XR_MIN_HAPTIC_DURATION, 0.25);
         inputHaptics.RequestHapticFeedback(Inputspace::ControllerEnum::RIGHT, 0.25, XR_MIN_HAPTIC_DURATION, 0.25);
 
-        printf("[LocomotionBehaviour][log] \tMovementState::Start\n");
+        util::DebugLog("[LocomotionBehaviour][log] \tMovementState::Start\n");
 
         if (autoTransition)
         {
@@ -453,7 +451,7 @@ void LocomotionBehaviour::HandleMovementState(const float deltaTime, const Input
         float speedBoost = moveSpeedBoostLeft + moveSpeedBoostRight;
         moveSpeed += speedBoost * moveSpeed;
         glm::vec3 moveVec = -100.0f * moveStateData.moveDir * moveSpeed * deltaTime;
-        // printf("[LocomotionBehaviour][log] moveSpeed: {%f}, moveVec: {%f}{%f}{%f}, deltaTime: {%f},
+        // util::DebugLog("[LocomotionBehaviour][log] moveSpeed: {%f}, moveVec: {%f}{%f}{%f}, deltaTime: {%f},
         // moveStateData.moveDir: {%f}{%f}{%f}\n", moveSpeed, moveVec.x, moveVec.y, moveVec.z, deltaTime,
         // moveStateData.moveDir.x, moveStateData.moveDir.y, moveStateData.moveDir.z);
         worldRootMatr = glm::translate(worldRootMatr, moveVec);
@@ -472,14 +470,14 @@ void LocomotionBehaviour::HandleMovementState(const float deltaTime, const Input
         glm::vec3 norm = glm::vec3(0, 1, 0);
         float radang = util::vectorAngleAroundNormal(moveStateData.dirLeftRight, moveStateData.prevDirLeftRight, norm);
         radang = distBetweenHands * 150.0f * avgGrabInput * rotationSpeedScaler * radang * deltaTime;
-        // printf("[LocomotionBehaviour][log] rotation angle rad: %f\n", radang);
+        // util::DebugLog("[LocomotionBehaviour][log] rotation angle rad: %f\n", radang);
         worldRootTrans->SetWorldMatrix(glm::rotate(worldRootMatr, radang, norm));
 
         moveStateData.prevPosLeft = moveStateData.posLeft;
         moveStateData.prevPosRight = moveStateData.posRight;
         moveStateData.prevPosMiddle = moveStateData.posMiddle;
         moveStateData.prevDirLeftRight = moveStateData.dirLeftRight;
-        //printf("[LocomotionBehaviour][log] \tMovementState::Update\n");
+        //util::DebugLog("[LocomotionBehaviour][log] \tMovementState::Update\n");
         if (autoTransition)
         {
             currentMovementState = MovementState::End;
@@ -494,7 +492,7 @@ void LocomotionBehaviour::HandleMovementState(const float deltaTime, const Input
         inputHaptics.RequestHapticFeedback(Inputspace::ControllerEnum::LEFT, 0.25, XR_MIN_HAPTIC_DURATION, 0.25);
         inputHaptics.RequestHapticFeedback(Inputspace::ControllerEnum::RIGHT, 0.25, XR_MIN_HAPTIC_DURATION, 0.25);
 
-        printf("[LocomotionBehaviour][log] \tMovementState::End\n");
+        util::DebugLog("[LocomotionBehaviour][log] \tMovementState::End\n");
         if (autoTransition)
         {
             currentMovementState = MovementState::Clear;
@@ -573,7 +571,7 @@ void LocomotionBehaviour::Update(const float deltaTime, const float gameTime,
     {
         if (teleportRequest.state == TeleportRequest::State::Requested)
         {
-            printf("[LocomotionBehaviour][log] TeleportRequest::State::Requested\n");
+            util::DebugLog("[LocomotionBehaviour][log] TeleportRequest::State::Requested\n");
             teleportRequest.state = TeleportRequest::State::Ongoing;
             currentVisualsState = VisualsState::Start;
             currentMovementState = MovementState::Start;

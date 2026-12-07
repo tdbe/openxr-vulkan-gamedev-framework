@@ -30,7 +30,7 @@ struct DynamicMaterialUniformData
 	glm::vec4 perMaterialFragmentFlags = glm::vec4(1.0f);
 };
 
-// [tdbe] pipeline configurations for this pipeline / "material"
+// [tdbe] pipeline configurations for this material. This pipeline "material data" can be shared by more than one non-unique materials
 struct PipelineMaterialPayload
 {
     VkBool32 blendEnable = VK_FALSE;
@@ -82,8 +82,8 @@ public:
   Pipeline( const Context* context,
             VkPipelineLayout pipelineLayout,
             VkRenderPass renderPass,
-            const std::string& vertexFilename,
-            const std::string& fragmentFilename,
+            const std::string& vertexShaderFilename,
+            const std::string& fragmentShaderFilename,
             const std::vector<VkVertexInputBindingDescription>& vertexInputBindingDescriptions,
             const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions,
             const PipelineMaterialPayload& pipelineData
@@ -94,21 +94,15 @@ public:
 
   bool IsValid() const;
 
-  const std::string GetVertShaderName() const;
-  const std::string GetFragShaderName() const;
+  const PipelineMaterialPayload& GetPipelineMaterialData() const;
   const size_t GetVertShaderHashedName() const;
   const size_t GetFragShaderHashedName() const;
-  const PipelineMaterialPayload& GetPipelineMaterialData() const;
-
+  
 private:
-  std::string vertShaderName;
-  std::string fragShaderName;
+  PipelineMaterialPayload pipelineData;
   size_t vertShaderHashedName;
   size_t fragShaderHashedName;
-  bool valid = false;
-
-  const Context* context = nullptr;
   VkPipeline vkPipeline = nullptr;
-
-  PipelineMaterialPayload pipelineData;
+  const Context* context = nullptr;
+  bool valid = false;
 };

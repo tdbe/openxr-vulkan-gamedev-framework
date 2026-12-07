@@ -23,6 +23,8 @@ namespace Game
         void SetVertShaderName(std::string newVertShader);
         /// [tdbe] <see cref="GameData::shaderHashedPathNames"/>
         void SetFragShaderName(std::string newFragShader);
+        const size_t GetVertShaderHashedName();
+        const size_t GetFragShaderHashedName();
         
         Pipeline* GetPipeline();
         void SetPipeline(Pipeline* pipeline);

@@ -4,8 +4,8 @@
 Pipeline::Pipeline(const Context* context,
                    VkPipelineLayout pipelineLayout,
                    VkRenderPass renderPass,
-                   const std::string& vertexFilename,
-                   const std::string& fragmentFilename,
+                   const std::string& vertexShaderFilename,
+                   const std::string& fragmentShaderFilename,
                    const std::vector<VkVertexInputBindingDescription>& vertexInputBindingDescriptions,
                    const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions,
                    const PipelineMaterialPayload& pipelineData
@@ -14,17 +14,15 @@ Pipeline::Pipeline(const Context* context,
   const VkDevice device = context->getVkDevice();
 
   this->pipelineData = pipelineData;
-  vertShaderName = vertexFilename;
-  fragShaderName = fragmentFilename;
-  vertShaderHashedName = std::hash<std::string>()(vertShaderName);
-  fragShaderHashedName = std::hash<std::string>()(fragShaderName);
+  vertShaderHashedName = std::hash<std::string>()(vertexShaderFilename);
+  fragShaderHashedName = std::hash<std::string>()(fragmentShaderFilename);
 
   // Load the vertex shader
   VkShaderModule vertexShaderModule;
-  if (!util::loadShaderFromFile(device, vertexFilename, vertexShaderModule))
+  if (!util::loadShaderFromFile(device, vertexShaderFilename, vertexShaderModule))
   {
     std::stringstream s;
-    s << "Vertex shader \"" << vertexFilename << "\"";
+    s << "Vertex shader \"" << vertexShaderFilename << "\"";
     util::LogError(Error::FileMissing, s.str());
     valid = false;
     return;
@@ -32,10 +30,10 @@ Pipeline::Pipeline(const Context* context,
 
   // Load the fragment shader
   VkShaderModule fragmentShaderModule;
-  if (!util::loadShaderFromFile(device, fragmentFilename, fragmentShaderModule))
+  if (!util::loadShaderFromFile(device, fragmentShaderFilename, fragmentShaderModule))
   {
     std::stringstream s;
-    s << "Fragment shader \"" << fragmentFilename << "\"";
+    s << "Fragment shader \"" << fragmentShaderFilename << "\"";
     util::LogError(Error::FileMissing, s.str());
     valid = false;
     return;
@@ -167,14 +165,6 @@ void Pipeline::bindPipeline(VkCommandBuffer commandBuffer) const
 bool Pipeline::IsValid() const
 {
   return valid;
-}
-
-const std::string Pipeline::GetVertShaderName() const{
-  return vertShaderName;
-}
-
-const std::string Pipeline::GetFragShaderName() const{
-  return fragShaderName;
 }
 
 const size_t Pipeline::GetVertShaderHashedName() const{

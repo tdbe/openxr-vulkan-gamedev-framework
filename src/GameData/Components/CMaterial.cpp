@@ -78,6 +78,16 @@ void CMaterial::SetFragShaderName(std::string newFragShader)
     }
 }
 
+const size_t CMaterial::GetVertShaderHashedName()
+{
+    return vertShaderHashedName;
+}
+
+const size_t CMaterial::GetFragShaderHashedName()
+{
+    return fragShaderHashedName;
+}
+
 Pipeline* CMaterial::GetPipeline()
 {
     return pipeline;

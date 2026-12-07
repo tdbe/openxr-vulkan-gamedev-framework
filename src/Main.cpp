@@ -102,12 +102,12 @@ int main()
 
     GameData& gameData = GameData::Instance();
     bool success = gameData.LoadGameWorlds();
-    /*                      (deserialize, allocate, basic init)
+    /*                      (deserialize, allocate, basic init
                             bool LoadModels();
                             bool LoadMaterials();
                             bool LoadGameLights();
                             bool LoadGameEntityObjects();
-                            bool LoadPlayers();
+                            bool LoadPlayers();)
     */
     if (!success)
     {

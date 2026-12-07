@@ -133,17 +133,17 @@ namespace Game
             SpotInPool status = GetFirstFree(id, manualTargetTile);
             #ifdef DEBUG_VERBOSE
             if(id != nullptr)
-                util::DebugLog("[GameDataPool][GetFreeItem<" + topTypeStr + ">]\t "+id->PrintGlobalUidToString());
+                util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][GetFreeItem<" + topTypeStr + ">]\t "+id->PrintGlobalUidToString());
             #endif
             if (status == SpotInPool::FAIL)
             {
-                util::DebugError("[GameDataPool][GetFreeItem<" + topTypeStr +
+                util::DebugError("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][GetFreeItem<" + topTypeStr +
                                 ">]\t No free slot (SpotInPool::FAIL). Pool full, or the forced tile is full?");
                 return nullptr;
             }
             else if (id == nullptr)
             {
-                util::DebugError("[GameDataPool][GetFreeItem<" + topTypeStr +
+                util::DebugError("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][GetFreeItem<" + topTypeStr +
                                 ">]\t No free slot (id == nullptr). Pool full, or the forced tile is full?");
                 return nullptr;
             }
@@ -160,11 +160,11 @@ namespace Game
         {
             GameDataId* gid = static_cast<GameDataId*>(item);
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[GameDataPool][ClearItem<" + topTypeStr + ">]\t "+item->id.PrintGlobalUidToString());
+            util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItem<" + topTypeStr + ">]\t "+item->id.PrintGlobalUidToString());
             #endif
             if (!IsIdValidItem(gid->id))
             {
-                util::DebugError("[GameDataPool][ClearItem<" + topTypeStr +">]\t There's a mistake: you're trying to clear a wrong id \"" +
+                util::DebugError("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItem<" + topTypeStr +">]\t There's a mistake: you're trying to clear a wrong id \"" +
                                 gid->id.PrintGlobalUidToString()
                                 + "\"! This should never happen!");
             }
@@ -185,23 +185,20 @@ namespace Game
         /// Depending on dependencies and the implementation of <see cref="NotifyItemCleared"/> it can be dangerous. The plan is that 
         /// every target of <see cref="NotifyItemCleared"/> queues its own ECB operation if it can't be done immediately.
         /// <param name="unsafe"/> can be used to steer the flow (e.g. signal to not touch dependencies) but I should TODO: deprecate it.
-        void ClearItems(const bool alsoDestroy = false, const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
+        void ClearItems(const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
         {
             if (items.empty()) return;
-            if (alsoDestroy)
-                util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Clearing the used pool items, and alsoDestroy (deleting memory) of whole pool: " + util::ToString(alsoDestroy) + "; (destroy both used and cleared items).");
-            else
-                util::DebugLog("\n[GameDataPool][ClearItems<" + topTypeStr + ">]\t Cearing the used pool items.");
+            util::DebugLog("\n[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItems<" + topTypeStr + ">]\t Cearing the used pool items.");
             if (unsafe)
-                util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Also unsafe: "+util::ToString(unsafe)+"; items you clear now won't automatically clear their owner(s) and/or children's owner(s) (from other pools) (or \"dangling\" children). So you can clear them yourself after this in a more efficient / cache coherent pass.");
+                util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItems<" + topTypeStr + ">]\t Also unsafe: "+util::ToString(unsafe)+"; items you clear now won't automatically clear their owner(s) and/or children's owner(s) (from other pools) (or \"dangling\" children). So you can clear them yourself after this in a more efficient / cache coherent pass.");
             if (clearDataLoadedFromStorage)
-                util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Also clearDataLoadedFromStorage: "+util::ToString(clearDataLoadedFromStorage)+"; for example a model will delete the serialized mesh data, or a texture its image. You don't want this unless you're not using it again in the currently loaded game world.");
+                util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItems<" + topTypeStr + ">]\t Also clearDataLoadedFromStorage: "+util::ToString(clearDataLoadedFromStorage)+"; for example a model will delete the serialized mesh data, or a texture its image. You don't want this unless you're not using it again in the currently loaded game world.");
             const uint32_t maxUsed = maxUsedIndex.load();
             uint32_t max = maxUsed + 1;
 
             if (items.size() * tileSize <= maxUsed)
             {
-                util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr + ">]\t Clearing anyway, but items.size() * tileSize: \"" +
+                util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItems<" + topTypeStr + ">]\t Clearing anyway, but items.size() * tileSize: \"" +
                                util::ToString(items.size() * tileSize) + "\" <= maxUsedIndex: \"" + util::ToString(maxUsed) +"\"!? Did you resize the pool?");
                 max = (uint32_t)items.size() * tileSize;
             }
@@ -220,11 +217,7 @@ namespace Game
                 else
                 {
                     #ifdef DEBUG_VERBOSE
-                    if (alsoDestroy)
-                        util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr +
-                                        ">]\t Delete item only: already marked as cleared/unused in pool: " + gid->id.PrintGlobalUidToString() + ".");
-                    else
-                        util::DebugLog("[GameDataPool][ClearItems<" + topTypeStr +
+                    util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][ClearItems<" + topTypeStr +
                                         ">]\t Skipping already marked as cleared/unused in pool: " + gid->id.PrintGlobalUidToString() + ".");
                     #endif
                 }
@@ -242,9 +235,6 @@ namespace Game
             nextFreshTile = 0;
             maxUsedIndex = 0;
             validSize = 0;
-
-            if (alsoDestroy)
-                delete this;//[tdbe] the destructor deletes individual items but we should refactor because we're iterating twice
         };
 
         TiledGameDataPool(const uint16_t tileSize, const uint32_t maxPossiblePoolSize, const int16_t worldIndex = 0, uint64_t const typeUID = 0u, uint16_t const typeVersion = 0u)
@@ -307,7 +297,7 @@ namespace Game
                     freeIndices[t].push((uint32_t)i);
             }
 
-            util::DebugLog("\n[GameDataPool][Constructed<" + topTypeStr + ">] maxPossiblePoolSize: \"" + 
+            util::DebugLog("\n[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][Constructed<" + topTypeStr + ">] maxPossiblePoolSize: \"" + 
                             util::ToString(maxPossiblePoolSize) + "\", world: " + util::ToString(worldIndex) + ", typeUID: \"" + util::ToString(typeUID) + "_" + topTypeStr +
                             "\", typeVersion: " + util::ToString(typeVersion) + ", nextFreshTile: " + util::ToString(nextFreshTile.load()) +", T: " +
                             typeid(T).name() + ", tiles: " + util::ToString(tileCount) + ", tileSize: " + util::ToString(tileSize) + ", items.size(): "+util::ToString(items.size()));
@@ -363,7 +353,7 @@ namespace Game
             }
             size_t idealTile = (size_t)tileSize * sizeof(T);
             // [tdbe] with the memoryArena, the whole pool span == tileCount * tileStridedSizeInBytes which is also at least 3x more compact than the previoous allocation strategies.
-            util::DebugLog("[GameDataPool][Layout<" + topTypeStr + ">]  sizeof(T)(bytes): " + util::ToString(sizeof(T)) +
+            util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][Layout<" + topTypeStr + ">]  sizeof(T)(bytes): " + util::ToString(sizeof(T)) +
                             ";\n\t\t  measured memory stride between items: min: " + util::ToString(minStride) + " vs max: " + util::ToString(maxStride) + " (min should be == max)"
                             ";\n\t\t  exactPackedPairs (sequential item pairs) (no header waste, stride == sizeof(T)): " + util::ToString(exactPackedPairs) + " vs totalPairs: " + util::ToString(totalPairs) +
                             ";\n\t\t  measured tile span avg: " + util::ToString(spanSum / items.size()) + " vs theoretical ideal: " + util::ToString(idealTile) +
@@ -476,7 +466,7 @@ namespace Game
             validSize++;// reduced when clearing an item
 
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[GameDataPool][TryClaimInTile<" + topTypeStr + ">]\t Claimed tile: " + util::ToString(tile) + ", indexInTile: " + util::ToString(myIndexInTile) +
+            util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][TryClaimInTile<" + topTypeStr + ">]\t Claimed tile: " + util::ToString(tile) + ", indexInTile: " + util::ToString(myIndexInTile) +
                            ", with id: " + itemId->PrintGlobalUidToString() + ", validSize: " + util::ToString(validSize) + ", currentVersion: " + util::ToString(currentVersion));
             #endif
             return SpotInPool::FREE_TO_USED;
@@ -491,7 +481,7 @@ namespace Game
         {
             if (tileCount == 0u || freeIndices.empty())
             {
-                util::DebugLog("[GameDataPool][GetFirstFree<" + topTypeStr + ">]\t This pool is full! tileCount: "+util::ToString(tileCount));
+                util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][GetFirstFree<" + topTypeStr + ">]\t This pool is full! tileCount: "+util::ToString(tileCount));
                 return SpotInPool::FAIL;
             }
 
@@ -536,13 +526,13 @@ namespace Game
             if (items.size() <= id.chunkIndex || id.chunkIndex < 0 ||
                 items[id.chunkIndex].size() <= id.indexInChunk || id.indexInChunk < 0)
             {
-                util::DebugError("[GameDataPool][IsIdValidItem<" + topTypeStr + ">]\t ID out of bounds! "+id.PrintGlobalUidToString());
+                util::DebugError("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][IsIdValidItem<" + topTypeStr + ">]\t ID out of bounds! "+id.PrintGlobalUidToString());
                 return false;
             }
 
             if (id.version == GameDataId::FREE)
             {
-                util::DebugLog("[GameDataPool][IsIdValidItem<" + topTypeStr + ">]\t the version of id \"" + id.PrintGlobalUidToString() +
+                util::DebugLog("[TiledGameDataPool][world: "+util::ToString(worldIndex)+"][IsIdValidItem<" + topTypeStr + ">]\t the version of id \"" + id.PrintGlobalUidToString() +
                                "\", is " + util::ToString(GameDataId::FREE) + " (expired or never used).");
                 return false;
             }

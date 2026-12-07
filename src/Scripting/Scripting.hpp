@@ -153,7 +153,7 @@ namespace Scripting
         
         id = gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("handsMaterialComp");
         CMaterial* handsMaterial =
-            gameData.mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
+            gameData.vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
         handsMaterial->SetVertShaderName("shaders/Hands.vert.spv");
         handsMaterial->SetFragShaderName("shaders/Hands.frag.spv");
         handsMaterial->pipelineData.blendEnable = VK_FALSE;
@@ -318,7 +318,7 @@ namespace Scripting
 
         id = gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("skyOfChaperoneMaterialComp");
         CMaterial* skyOfChaperoneMaterial =
-            gameData.mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
+            gameData.vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
         skyOfChaperoneMaterial->SetVertShaderName("shaders/SkyOfChaperone.vert.spv");
         skyOfChaperoneMaterial->SetFragShaderName("shaders/SkyOfChaperone.frag.spv");
         skyOfChaperoneMaterial->pipelineData.blendEnable = VK_TRUE;
@@ -340,7 +340,7 @@ namespace Scripting
 
         id = gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("floorGridMaterialComp");
         CMaterial* floorGridMaterial =
-            gameData.mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
+            gameData.vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
         floorGridMaterial->SetVertShaderName("shaders/GridGround.vert.spv");
         floorGridMaterial->SetFragShaderName("shaders/GridGround.frag.spv");
         floorGridMaterial->pipelineData.blendEnable = VK_TRUE;
@@ -359,7 +359,7 @@ namespace Scripting
 
         id = gameData.namedMaterialComponentIDs[gameData.GameWorldsIndexOf(gameData.vfxEntityWorld)].left.at("ceilingGridMaterialComp");
         CMaterial* ceilingGridMaterial =
-            gameData.mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
+            gameData.vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
         ceilingGridMaterial->SetVertShaderName("shaders/GridSimple.vert.spv");
         ceilingGridMaterial->SetFragShaderName("shaders/GridSimple.frag.spv");
         ceilingGridMaterial->pipelineData.blendEnable = VK_TRUE;

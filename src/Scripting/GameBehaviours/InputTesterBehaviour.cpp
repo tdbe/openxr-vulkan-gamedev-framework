@@ -17,8 +17,7 @@ void InputTesterBehaviour::Mechanic_GrabState(const Inputspace::InputData &input
         {
             if (inputData.grabState[i].currentState > 0.05f) 
             {
-                printf("[InputTesterBehaviour][log] mechanic_GrabState: Grabbing! grabStateArr[i{%d}].currentState: %f\n", 
-                        (int)i, inputData.grabState[i].currentState); 
+                util::DebugLog("[InputTesterBehaviour][log] mechanic_GrabState: Grabbing! grabStateArr[i"+util::ToString(i)+"].currentState: "+util::ToString(inputData.grabState[i].currentState)+"\n"); 
                 
                 inputHaptics.RequestHapticFeedback((Inputspace::ControllerEnum)i);
                 // [tdbe] or: inputHaptics.RequestHapticFeedback((Inputspace::ControllerEnum)i, 0.3, XR_MIN_HAPTIC_DURATION, XR_FREQUENCY_UNSPECIFIED);
@@ -36,24 +35,24 @@ void InputTesterBehaviour::Update(const float deltaTime, const float gameTime,
     {
         if(inputData.selectClickState[i].isActive && inputData.selectClickState[i].currentState)
         {
-            printf("[InputTesterBehaviour][log] inputData.selectClickState[i{%d}].currentState: %d\n", (int)i, inputData.selectClickState[i].currentState);
+            util::DebugLog("[InputTesterBehaviour][log] inputData.selectClickState[i"+util::ToString(i)+"].currentState: "+util::ToString(inputData.selectClickState[i].currentState)+"\n");
         }
 
         if(inputData.menuClickState[i].isActive && inputData.menuClickState[i].currentState)
         {
-            printf("[InputTesterBehaviour][log] inputData.menuClickState[i{%d}].currentState: %d\n", (int)i, inputData.menuClickState[i].currentState);
+            util::DebugLog("[InputTesterBehaviour][log] inputData.menuClickState[i"+util::ToString(i)+"].currentState: "+util::ToString(inputData.menuClickState[i].currentState)+"\n");
         }
 
         if(inputData.thumbStickState[i].isActive && 
             (std::abs(inputData.thumbStickState[i].currentState.x)>0.05f || std::abs(inputData.thumbStickState[i].currentState.y)>0.05f))
         {
-            printf("[InputTesterBehaviour][log] inputData.thumbStickState[i{%d}].currentState: x{%f}, y{%f}\n", (int)i, inputData.thumbStickState[i].currentState.x, inputData.thumbStickState[i].currentState.y);
+            util::DebugLog("[InputTesterBehaviour][log] inputData.thumbStickState[i"+util::ToString(i)+"].currentState: x"+util::ToString(inputData.thumbStickState[i].currentState.x)+", y"+util::ToString(inputData.thumbStickState[i].currentState.y)+"\n");
         }
         /*
         if(inputData.triggerState[i].isActive && 
             inputData.triggerState[i].currentState>0.05f)
         {
-            printf("[InputTesterBehaviour][log] inputData.triggerState[i{%d}].currentState: %f\n", i, inputData.triggerState[i].currentState);
+            util::DebugLog("[InputTesterBehaviour][log] inputData.triggerState[i{%d}].currentState: %f\n", i, inputData.triggerState[i].currentState);
         }
 
         if (inputData.triggerClickState[i].isActive && inputData.triggerClickState[i].currentState)

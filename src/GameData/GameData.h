@@ -243,6 +243,7 @@ namespace Game
         GameData& operator=(GameData const& copy);// [tdbe] singleton; don't allow copy
 
         bool LoadModels();
+        bool LoadShaders();
         bool LoadMaterials();
         bool LoadGameLights();
         bool LoadGameEntityObjects();
