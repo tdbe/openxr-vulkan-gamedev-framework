@@ -170,25 +170,25 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses]\t\t~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
     util::DebugLog("[Game][Renderer][SetUpRenderProcesses]\t\t Setting up circular buffer of descriptor set pipeline data.");
     std::vector<GameData::GameWorld*> gameWorlds = gameData.gameWorlds;
-    int maxPossibleNumEntities = 0;
+    int maxPossibleRenderableEntities = 0;
     int maxPossibleNumMaterials = 0;
     for(size_t w = 0; w < gameWorlds.size(); w++)
     {
-        maxPossibleNumEntities += gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
+        maxPossibleRenderableEntities += gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
         for(size_t g = 0; g < gameWorlds[w]->materialComponents->pools.size(); g++)
         {
             maxPossibleNumMaterials += gameWorlds[w]->materialComponents->pools[g]->MaxSize();
         }
     }
-    util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] maxPossibleNumEntities: "+util::ToString(maxPossibleNumEntities)+"; maxPossibleNumMaterials: "+util::ToString(maxPossibleNumMaterials));
+    util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] maxPossibleRenderableEntities: "+util::ToString(maxPossibleRenderableEntities)+"; maxPossibleNumMaterials: "+util::ToString(maxPossibleNumMaterials));
     
     for (RenderProcess* renderProcess : renderProcessesCircularBuffer)
     {
-        renderProcess->AllocateDescriptorSetsUniformBuffers(maxPossibleNumEntities);
+        renderProcess->AllocateDescriptorSetsUniformBuffers(maxPossibleRenderableEntities);
         if (!renderProcess->IsValid())
         {
             util::DebugError("[Renderer] can't AllocateDescriptorSetsUniformBuffers! entities: " +
-                             util::ToString(maxPossibleNumEntities) +
+                             util::ToString(maxPossibleRenderableEntities) +
                              "; materials: " + util::ToString(maxPossibleNumMaterials));
             valid = false;
             return;
@@ -228,8 +228,6 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     vertexInputAttributeUv.format = VK_FORMAT_R32G32_SFLOAT;
     vertexInputAttributeUv.offset = offsetof(Vertex, uv);
 
-    PipelineMaterialPayload pipelineMaterialPayload = {};
-
     ClearPipelines();// [tdbe] it would be very weird to call this function more than once
     pipelines.resize(0);
     /* Manual creation:
@@ -237,24 +235,22 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     "shaders/Diffuse.frag.spv", { vertexInputBindingDescription }, { vertexInputAttributePosition,
     vertexInputAttributeColor }, pipelineMaterialPayload);
     */
-    util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 01 ~~~~~~~~~ ");
     for(size_t w = 0; w < gameWorlds.size(); w++)
-    {util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 02 ~~~~~~~~~ " + util::ToString(w));
+    {
         for(size_t p = 0; p < gameWorlds[w]->materialComponents->pools.size(); p++)
-        {util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 03 ~~~~~~~~~ " + util::ToString(p));
-            for (size_t t = 0; t <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); t++)
-            {util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 04 ~~~~~~~~~ " + util::ToString(t));
-                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[t].size(); i++)
+        {
+            for (size_t chunk = 0; chunk <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); chunk++)
+            {
+                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[chunk].size(); i++)
                 {
-                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[t][i];
+                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[chunk][i];
                     if (mat->id.IsCleared())
                         continue;
-                        util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] ~~~~~~~~~~~~~~~~~~~~~~~~~~~~ 03 ~~~~~~~~~ " + util::ToString(i)+"; mat id: "+mat->id.PrintGlobalUidToString());
                     // [tdbe] inefficient checking, but there aren't (ever) that many materials
-                    int pipelineExistsAt = findExistingPipeline(mat->GetPipeline()->GetVertShaderHashedName(), 
-                                                                mat->GetPipeline()->GetFragShaderHashedName(), 
+                    int pipelineExistsAt = findExistingPipeline(mat->GetVertShaderHashedName(), 
+                                                                mat->GetFragShaderHashedName(), 
                                                                 mat->pipelineData);
-                    // std::printf("[Renderer][log] pipelining materials: index: {%d}, shader.name: {%s}, exists: {%d}\n", i,
+                    // std::util::DebugLog("[Renderer][log] pipelining materials: index: {%d}, shader.name: {%s}, exists: {%d}\n", i,
                     // materials[i]->fragShaderName.c_str(), pipelineExistsAt );
 
                     // [tdbe] specific pipeline:
@@ -278,7 +274,7 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
                                             vertexInputAttributeColor, 
                                             vertexInputAttributeUv },                             
                                         mat->pipelineData));
-                                        mat->SetPipeline(pipelines[pipelines.size() - 1]);
+                        mat->SetPipeline(pipelines[pipelines.size() - 1]);
                     }
 
                     if (!mat->GetPipeline()->IsValid())
@@ -367,6 +363,39 @@ const int Renderer::findExistingPipeline(const size_t vertShader,
     return -1;
 }
 
+/// [tdbe] needs to match a gpu-friendly global entity index of all renderable entity buffers concatenated.
+// [tdbe] Note: wanted to count CModels but they can be added or removed and would cause massive inefficiencies.
+// Instead, if you want to designate a type of object that will never be sent to the GPU, thus not counted here,
+// make that be the Entity (the base class of GameEntityObject)
+const size_t RenderablesGetFlatIndexForGlobalDynamicUniformData(const GameDataId::ID& id, 
+                                                    const std::vector<GameData::GameWorld*>& gameWorlds,
+                                                    const size_t w)
+{
+    size_t maxElementsSoFar = 0;
+    for(size_t k=0; k < id.worldIndex; k++)
+    {
+        if(!gameWorlds[k]->entityArchetypePool->ContainsType<GameEntityObject>()) 
+            continue;
+        auto& subpool = gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>();
+        maxElementsSoFar += subpool.MaxSize();
+    }
+    return id.indexInChunk + 
+            id.chunkIndex * gameWorlds[w]->entityArchetypePool->TileSize() +
+            maxElementsSoFar;
+}
+
+const size_t LightsGetFlatIndexForGlobalDynamicUniformData(const GameDataId::ID& id, 
+                                                    const std::vector<GameData::GameWorld*>& gameWorlds,
+                                                    const size_t w)
+{
+    size_t maxElementsSoFar = 0;
+    for(size_t k=0; k < id.worldIndex; k++)
+        maxElementsSoFar += gameWorlds[k]->lightComponents->MaxSize();
+    return id.indexInChunk + 
+            id.chunkIndex * gameWorlds[w]->lightComponents->TileSize() +
+            maxElementsSoFar;
+}
+
 /// [tdbe] Render. (The ideal is indirect rendering, and)
 /// Prefer less drawcalls, less cpu-gpu communication:
 /// - one draw call per material "instanced geometry" style,
@@ -378,7 +407,7 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
                       const bool playerIsInChaperone,
                       const Game::GameData& gameData)
 {
-    const std::vector<GameData::GameWorld*> gameWorlds = gameData.gameWorlds;
+    const std::vector<GameData::GameWorld*>& gameWorlds = gameData.gameWorlds;
     currentRenderProcessIndex = (currentRenderProcessIndex + 1u) % renderProcessesCircularBuffer.size();
 
     RenderProcess* renderProcess = renderProcessesCircularBuffer.at(currentRenderProcessIndex);
@@ -415,42 +444,45 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     {
         for(size_t w = 0; w < gameWorlds.size(); w++)
         {
-            for (size_t chunk = 0; chunk < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items.size(); chunk++)
+            for (size_t chunk = 0; chunk <= gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxUsedTile(); chunk++)
             {
                 for (size_t i = 0; i < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk].size(); i++)
                 {
                     const GameEntity* gameEntity = (GameEntity*)gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk][i];
-                    size_t maxEntitiesSoFar = 0;
-                    for(size_t k=0; k < gameEntity->id.worldIndex; k++)
-                        maxEntitiesSoFar += gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
-                    // [tdbe] this index needs to match a gpu-friendly global entity index of all entity buffers concatenated.
-                    const size_t globalIndex = gameEntity->id.indexInChunk + 
-                                            gameEntity->id.chunkIndex * gameWorlds[w]->entityArchetypePool->TileSize() +
-                                            maxEntitiesSoFar;
 
                     if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
                         continue;
                     
-                    auto mats = gameEntity->GetComponentsByTypeIndex<CMaterial>();
-                    if (mats.size() == 0)
+                    auto matIDs = gameEntity->GetComponentIDsByTypeUID(GameData::Instance().TypeUIDs.MATERIAL_COMPONENTS);
+                    if (matIDs.size() == 0)
                         continue;
                     
                     // [tdbe] Note: / future todo: although we don't want to multiple materials on the same entity, 
                     // there's currently an exception on the transparent materials (we render all the backfaces of 
-                    // all transparents first, and then all the frontfaces). And the sky also has 2 materials.
+                    // all transparents first, and then all the frontfaces).
 
                     // [tdbe] We only save the non-pipeline data of the first available & visible material.
                     // (as in we only push to the gpu, one slot per material-component-vector of the owner-entity).
-                    for(auto mat : mats)
+                    auto mat = gameWorlds[w]->materialComponents->typeVersionsToPoolsBimap.left.at(matIDs[0].typeVersion)->GetItem(matIDs[0]); 
                     {
                         // [tdbe] fine because some entities might not (yet) have a material component.
-                        // and if we just clear something, it won't get a drwacall so it's ok we keep the old gpu data.
+                        // and if we just cleared or disabled something, it won't get a drwacall and it's ok to leave the data on the gpu.
+                        // [tdbe] protip: broadly speaking it's okay to skip^ pool elements, it's also part of best average case performance.
                         if (mat == nullptr) 
                             continue;
                         if (!mat->IsVisible()) 
                             continue;
-                        // [tdbe] protip: broadly speaking it's okay to skip^ pool elements, it's also part of best average case performance.
-
+                        //[tdbe] TODO: ECS parallelization: we know in the material what UID the owning entity is, so
+                        // - run a thread per Material pool chunk
+                        // - for each owner UID of a Material shared component in this pool chunk
+                        // - derive the respective globalIndex and send the relevant info to the dynamic uniform data.
+                        // [tdbe] TODO: do the same for the entity loop:
+                        // - instead of looping the entities, go through the Transform pool (although the transform is in the same chunk column as the entity)
+                        // - one thread per chunk for the transforms
+                        // - derive the blobalIndex and send the relevant info to the dynamic uniform data.
+                        // [tdbe] TODO: same for lights
+                        
+                        const size_t globalIndex = RenderablesGetFlatIndexForGlobalDynamicUniformData(gameEntity->id, gameWorlds, w);
                         CTransform* trans = gameEntity->GetComponentByTypeIndex<CTransform>();
                         renderProcess->dynamicVertexUniformData[globalIndex].worldMatrix = trans->GetWorldMatrix();
                         renderProcess->dynamicVertexUniformData[globalIndex].colorMultiplier =
@@ -465,47 +497,47 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
                         renderProcess->dynamicFragmentUniformData[globalIndex].ior = mat->dynamicUniformData.ior;
                         renderProcess->dynamicFragmentUniformData[globalIndex].perMaterialFlags =
                             mat->dynamicUniformData.perMaterialFragmentFlags;
-                        break;
                     }
                 }
             }
-
+            
             float ipd = glm::distance(glm::vec3(renderProcess->staticVertexUniformData.viewMatrixes.at(0)[3]),
-                        glm::vec3(renderProcess->staticVertexUniformData.viewMatrixes.at(
-                            1)[3])); // [tdbe] TODO: is this the right way to get ipd? khronos forum trolls be out there
-                                    // gaslighting that there's no ipd in the api because "ipd isn't a thing any more";
-                                    // but hoo-mans still have 2 eyes, and in shaders I still want to know
-                                    // how far away the other eye is.
+                    glm::vec3(renderProcess->staticVertexUniformData.viewMatrixes.at(
+                        1)[3])); // [tdbe] TODO: is this the right way to get ipd? khronos forum trolls be out there
+                                // gaslighting that there's no ipd in the api because "ipd isn't a thing any more";
+                                // but hoo-mans still have 2 eyes, and in shaders I still want to know
+                                // how far away the other eye is.
 
-            renderProcess->staticVertexUniformData.ipd = ipd;
-            renderProcess->staticVertexUniformData.time = time;
-            renderProcess->staticVertexUniformData.inLocomotion = (int)playerIsInChaperone;
-            renderProcess->staticVertexUniformData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::LEFT) =
-                cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::LEFT];
-            renderProcess->staticVertexUniformData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::RIGHT) =
-                cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::RIGHT];
-            auto eyePoses = headset->getEyePoses();
-            glm::mat4 invCameraMatrix = glm::inverse(cameraMatrix);
-            for (size_t eyeIndex = 0u; eyeIndex < headset->getEyeCount(); ++eyeIndex)
-            {
-                renderProcess->staticVertexUniformData.viewMatrixes.at(eyeIndex) =
-                    headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
-                glm::mat4 cam = cameraMatrix * inputData.eyePoseMatrixes[eyeIndex];
-                renderProcess->staticVertexUniformData.cameraWorldMatrixes.at(eyeIndex) = cam;
-                renderProcess->staticVertexUniformData.viewProjectionMatrixes.at(eyeIndex) =
-                    headset->getEyeProjectionMatrix(eyeIndex) * headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
-            }
-
+        renderProcess->staticVertexUniformData.ipd = ipd;
+        renderProcess->staticVertexUniformData.time = time;
+        renderProcess->staticVertexUniformData.inLocomotion = (int)playerIsInChaperone;
+        renderProcess->staticVertexUniformData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::LEFT) =
+            cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::LEFT];
+        renderProcess->staticVertexUniformData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::RIGHT) =
+            cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::RIGHT];
+        auto eyePoses = headset->getEyePoses();
+        glm::mat4 invCameraMatrix = glm::inverse(cameraMatrix);
+        for (size_t eyeIndex = 0u; eyeIndex < headset->getEyeCount(); ++eyeIndex)
+        {
+            renderProcess->staticVertexUniformData.viewMatrixes.at(eyeIndex) =
+                headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
+            glm::mat4 cam = cameraMatrix * inputData.eyePoseMatrixes[eyeIndex];
+            renderProcess->staticVertexUniformData.cameraWorldMatrixes.at(eyeIndex) = cam;
+            renderProcess->staticVertexUniformData.viewProjectionMatrixes.at(eyeIndex) =
+                headset->getEyeProjectionMatrix(eyeIndex) * headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
+        }
+            
             // Game::GameData::AllocationMagicNumbers::LIGHTS_COUNT
             if(gameWorlds[w]->lightComponents != nullptr)
             {
-                for (size_t t = 0; t < gameWorlds[w]->lightComponents->items.size(); t++)
+                for (size_t chunk = 0; chunk <= gameWorlds[w]->lightComponents->MaxUsedTile(); chunk++)
                 {
-                    for (size_t i = 0; i < gameWorlds[w]->lightComponents->items[t].size(); i++)
+                    for (size_t i = 0; i < gameWorlds[w]->lightComponents->items[chunk].size(); i++)
                     {
-                        CLight* light = gameWorlds[w]->lightComponents->items[t][i];
-                        //if (light->id.IsCleared()) 
-                        //    continue;
+                        CLight* light = gameWorlds[w]->lightComponents->items[chunk][i];
+                        if (light->id.IsCleared()) 
+                            continue;
+                        const size_t globalIndex = LightsGetFlatIndexForGlobalDynamicUniformData(light->id, gameWorlds, w);
                         glm::mat4 matr = light->GetShaderMatrix();
                         if (!light->IsVisible() || !light->GetOwner()->IsEnabled())
                             matr[0].w = 0.0f;
@@ -513,14 +545,17 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
                     }
                 }
             }
+                    renderProcess->staticFragmentUniformData.screenSizePixels =
+            glm::vec2(headset->getEyeResolution(0).width, headset->getEyeResolution(0).height);
+        renderProcess->staticFragmentUniformData.ipd = ipd;
+        renderProcess->staticFragmentUniformData.time = time;
 
-            renderProcess->staticFragmentUniformData.screenSizePixels =
-                glm::vec2(headset->getEyeResolution(0).width, headset->getEyeResolution(0).height);
-            renderProcess->staticFragmentUniformData.ipd = ipd;
-            renderProcess->staticFragmentUniformData.time = time;
-
-            renderProcess->UpdateUniformBufferData();
+        renderProcess->UpdateUniformBufferData(); 
         }
+
+        
+
+   
     }
     
     const std::array clearValues = { VkClearValue({ 0.01f, 0.01f, 0.01f, 1.0f }), VkClearValue({ 1.0f, 0u }) };
@@ -581,19 +616,22 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     // Bind the index section of the geometry buffer
     vkCmdBindIndexBuffer(commandBuffer, buffer, indexOffset, VK_INDEX_TYPE_UINT32);
 
-    // [tdbe] Drawcalls grouped per pipeline & material, then per model.
+    // [tdbe] Drawcalls grouped per same render queue across worlds -> same pipeline data & material data -> draw model
     // Indirect Rendering, anyone? 🙃 https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
     const VkDescriptorSet descriptorSet = renderProcess->GetDescriptorSet();
     Pipeline* lastpip = nullptr;
-    for(size_t w = 0; w < gameWorlds.size(); w++)
+    // [tdbe] we expect renderQueues number is the same count in all worlds (gameWorlds[w]->materialComponents->pools.size())
+    size_t renderQueues = gameData.TypeUIDs.materialRenderQueues.left.size();
+    for(size_t p = 0; p < renderQueues; p++)
     {
-        for(size_t p = 0; p < gameWorlds[w]->materialComponents->pools.size(); p++)
+        for(size_t w = 0; w < gameWorlds.size(); w++)
         {
-            for (size_t t = 0; t <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); t++)
+            // [tdbe] TODO: run a job per chunk here?
+            for (size_t chunk = 0; chunk <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); chunk++)
             {
-                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[t].size(); i++)
+                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[chunk].size(); i++)
                 {
-                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[t][i];
+                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[chunk][i];
                     if (mat->id.IsCleared() || !mat->IsVisible())
                         continue;
 
@@ -610,22 +648,17 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
                     // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc.
 
                     // [tdbe] now per entity object & model:
-                    auto entityOwnersOfMat = mat->GetOwners();
-                    for (int j = 0; j < entityOwnersOfMat.size(); j++)
+                    auto entityOwnerIDsOfMat = mat->GetOwnerIDs();
+                    // [tdbe] TODO: this is really annoying, we are 100% cache-missing pool-hopping all entities that have this material.
+                    // It could be any (large) number of entities in any entities chunk and in any order.
+                    // - we could run a job that sorts the owner IDs (they have comparison op overloads) and then spawn jobs per chunk?
+                    for (int j = 0; j < entityOwnerIDsOfMat.size(); j++)
                     {
-                        GameEntity* gameEntity = entityOwnersOfMat[j];
+                        GameEntity* gameEntity = GameData::Instance().GetEntity(entityOwnerIDsOfMat[j]);
                         if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
                             continue;
 
-                        size_t maxEntitiesSoFar = 0;
-                        for(size_t k=0; k < gameEntity->id.worldIndex; k++)
-                            maxEntitiesSoFar += gameWorlds[k]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
-                        // [tdbe] this index needs to match a gpu-friendly global entity index of all entity
-                        // buffers concatenated as we did when we updated the uniform buffer data above.
-                        const size_t globalIndex = gameEntity->id.indexInChunk + 
-                                                    gameEntity->id.chunkIndex * gameWorlds[w]->entityArchetypePool->TileSize() +
-                                                    maxEntitiesSoFar;
-
+                        const size_t globalIndex = RenderablesGetFlatIndexForGlobalDynamicUniformData(gameEntity->id, gameWorlds, w);
                         // Bind the uniform buffer for per model/mesh dynamic, vertex
                         // [tdbe] count for multiple dynamic buffers and offsets,
                         // because we made e.g. a dynamic buffer for vertex * objects, and one for fragment * objects
