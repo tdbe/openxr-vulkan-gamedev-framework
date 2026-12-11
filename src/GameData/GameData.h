@@ -26,6 +26,7 @@ namespace Game
     struct ASquidNPC;
     struct AMysterySphere;
     struct CMaterial;
+    class CRenderPipeline;
     struct CLight;
     struct GameEntity;
     struct GameEntityObject;
@@ -60,17 +61,19 @@ namespace Game
             static const uint64_t MODEL_COMPONENTS = 1ULL<<5;
             static const uint64_t BOUNDS_COMPONENTS = 1ULL<<6;
             static const uint64_t MATERIAL_COMPONENTS = 1ULL<<7;
-            static const uint64_t LIGHT_COMPONENTS = 1ULL<<8;
+            static const uint64_t RENDERPIPELINE_COMPONENTS = 1ULL<<8;
+            static const uint64_t LIGHT_COMPONENTS = 1ULL<<9;
             
             static const uint64_t A_NPC_MYSTERY_SPHERE = 1ULL<<62;
             static const uint64_t A_NPC_SQUID = 1ULL<<63;
             
-            static const inline boost::bimap<uint16_t, std::string> materialRenderQueues = boost::assign::list_of<boost::bimap<uint16_t, std::string>::relation>
+            static const inline boost::bimap<uint16_t, std::string> pipelineRenderQueues = boost::assign::list_of<boost::bimap<uint16_t, std::string>::relation>
             (100u, "opaque")
             //(150u, "clip")
             (200u, "light_fixtures_opaque")
             (250u, "vfx_after_opaque")
             //(300u, "fade")
+            (399u, "glassHax")
             (400u, "transparent")
             (500u, "vfx_overlay");            
                     
@@ -135,7 +138,13 @@ namespace Game
             /// vulkan descriptor or pipeline used if you change a corresponding property.
             /// Drawcalls grouped per pipeline & material, then per model.
             /// The Render Queue is represented by the ordering of the Groups in this <see cref="TiledGameDataPoolsGroup"/>
-            TiledGameDataPoolsGroup<CMaterial>* materialComponents = nullptr;
+            TiledGameDataPool<CMaterial>* materialComponents = nullptr;
+            /// [tdbe] Special component that doesn't have an owner but knows its <see cref="CMaterial"/> children. 
+            /// The top level hierarchy of the Renderer's drawcalls distribution tree.
+            /// Drawcalls are batched in this order: by RenderQueue (also CRenderPipeline), by CRenderPipeline, by CMaterial, by CMesh.
+            /// The renderer uses these Pipelines to load the shader from file and load the blends, writes, cull modes, VkRect2D scissor etc to the GPU.
+            /// You normally only set it once.
+            TiledGameDataPoolsGroup<CRenderPipeline>* renderPipelinesAndRenderQueue = nullptr;
           #pragma endregion Shared Components
         
           #pragma region Sparse Components  
@@ -243,6 +252,7 @@ namespace Game
         GameData& operator=(GameData const& copy);// [tdbe] singleton; don't allow copy
 
         bool LoadModels();
+        bool LoadShaders();
         bool LoadMaterials();
         bool LoadGameLights();
         bool LoadGameEntityObjects();

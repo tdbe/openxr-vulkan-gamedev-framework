@@ -1,15 +1,22 @@
 #extension GL_EXT_multiview : enable
 #include "_VertexProcessing.glsl"
 
-layout(binding = 2) uniform DynVertBufData
+// [tdbe] per-material data (descriptor set 1, bound once per material). Must match the CPU side's <see cref="RenderProcess::DynamicMaterialVertexData"/>.
+layout(set = 1, binding = 0) uniform DynMatVertData
 {
-    mat4 worldMatrix;
     vec4 colorMultiplier;
     vec4 perMaterialFlags;
     int instanceCount;
-} dynVertBufData;
+} dynMatVertData;
 
-layout(binding = 0) uniform StaVertBufData
+// [tdbe] per-object data (descriptor set 2, only a buffer offset changes per drawcall). Must match the CPU side's <see cref="RenderProcess::DynamicTransformData"/>.
+layout(set = 2, binding = 0) uniform DynTransformData
+{
+    mat4 worldMatrix;
+} dynTransformData;
+
+// [tdbe] per-frame globals (descriptor set 0, bound once per frame). Must match the CPU side's <see cref="RenderProcess::PerFrameVertexData"/>.
+layout(set = 0, binding = 0) uniform PerFrameVertData
 {
     mat4 handsWorldMatrixes[2];
     mat4 cameraWorldMatrixes[2];
@@ -18,7 +25,7 @@ layout(binding = 0) uniform StaVertBufData
     float ipd; 
     float time;
     int inLocomotion;
-} staVertBufData;
+} perFrameVertData;
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
@@ -35,24 +42,24 @@ layout(location = 6) flat out int lightIndex;
 
 void main()
 {
-    vec4 wpos = dynVertBufData.worldMatrix * vec4(inPosition, 1.0);
-    normal = (dynVertBufData.worldMatrix * vec4(inNormal, 0.0)).xyz;
+    vec4 wpos = dynTransformData.worldMatrix * vec4(inPosition, 1.0);
+    normal = (dynTransformData.worldMatrix * vec4(inNormal, 0.0)).xyz;
     uvCoords = uv;
-    cameraPos = staVertBufData.cameraWorldMatrixes[gl_ViewIndex][3].xyz;
-    color.rgb = inColor * dynVertBufData.colorMultiplier.xyz;
-    color.a = dynVertBufData.colorMultiplier.a;
-    dislocateForChaperone(  staVertBufData.inLocomotion,
+    cameraPos = perFrameVertData.cameraWorldMatrixes[gl_ViewIndex][3].xyz;
+    color.rgb = inColor * dynMatVertData.colorMultiplier.xyz;
+    color.a = dynMatVertData.colorMultiplier.a;
+    dislocateForChaperone(  perFrameVertData.inLocomotion,
                             1.0,
-                            staVertBufData.cameraWorldMatrixes[gl_ViewIndex],
+                            perFrameVertData.cameraWorldMatrixes[gl_ViewIndex],
                             wpos.xyz, 
                             normal,
                             color.rgb,
                             color.a
                             );
 
-    gl_Position = staVertBufData.viewProjectonMatrixes[gl_ViewIndex] * wpos;
+    gl_Position = perFrameVertData.viewProjectonMatrixes[gl_ViewIndex] * wpos;
     fragWorldPos = wpos.xyz;
-    lightDir = dynVertBufData.worldMatrix[2].xyz;// [tdbe] mesh forward is tube light forward in case it's a tube light or some length focused area light
+    lightDir = dynTransformData.worldMatrix[2].xyz;// [tdbe] mesh forward is tube light forward in case it's a tube light or some length focused area light
     // [tdbe] todo: quick demoscene data connection; improve.
     // 1. this assumes the first light is the directional light, the next ones are tube lights, and anything else follows, and any light that doesn't have a Light mesh (light fixture (this shader)) is at the very end regardless of type.
     // 2. And gl_InstanceIndex is hijacked to know in the shader the #'th mesh rendered with this material. So it's nth mesh rendered with a specific material, and it has a light component.

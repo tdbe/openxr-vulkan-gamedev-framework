@@ -180,17 +180,17 @@ namespace Game
                 SpotInPool status = GetFirstFree(id, manualTargetTile);
                 #ifdef DEBUG_VERBOSE
                 if(id != nullptr)
-                    util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][GetFreeItem<" + topTypeStr + ">][owner chunk id: " + util::ToString(manualTargetTile) + "]\t " + id->PrintGlobalUidToString());
+                    util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][GetFreeItem<" + topTypeStr + ">][owner chunk id: " + util::ToString(manualTargetTile) + "]\t " + id->PrintGlobalUidToString());
                 #endif
                 if (status == SpotInPool::FAIL)
                 {
-                    util::DebugError("[TiledGameDataPoolsTable][TiledGameDataSubpool][GetFreeItem<" + topTypeStr +
+                    util::DebugError("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][GetFreeItem<" + topTypeStr +
                                     ">]\t No free slot (SpotInPool::FAIL). Pool full, or the forced tile is full?");
                     return nullptr;
                 }
                 else if (id == nullptr)
                 {
-                    util::DebugError("[TiledGameDataPoolsTable][TiledGameDataSubpool][GetFreeItem<" + topTypeStr +
+                    util::DebugError("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][GetFreeItem<" + topTypeStr +
                                     ">]\t No free slot (id == nullptr). Pool full, or the forced tile is full?");
                     return nullptr;
                 }
@@ -207,11 +207,11 @@ namespace Game
             {
                 GameDataId* gid = static_cast<GameDataId*>(item);
                 #ifdef DEBUG_VERBOSE
-                util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItem<" + topTypeStr + ">]\t "+item->id.PrintGlobalUidToString());
+                util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][ClearItem<" + topTypeStr + ">]\t "+item->id.PrintGlobalUidToString());
                 #endif
                 if (!IsIdValidItem(gid->id))
                 {
-                    util::DebugError("[TiledGameDataPool][ClearItem<" + topTypeStr +">]\t There's a mistake: you're trying to clear a wrong id \"" +
+                    util::DebugError("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][ClearItem<" + topTypeStr +">]\t There's a mistake: you're trying to clear a wrong id \"" +
                                     gid->id.PrintGlobalUidToString()
                                     + "\"! This should never happen!");
                 }
@@ -232,22 +232,19 @@ namespace Game
             /// Depending on dependencies and the implementation of <see cref="NotifyItemCleared"/> it can be dangerous. The plan is that 
             /// every target of <see cref="NotifyItemCleared"/> queues its own ECB operation if it can't be done immediately.
             /// <param name="unsafe"/> can be used to steer the flow (e.g. signal to not touch dependencies) but I should TODO: deprecate it.
-            void ClearItems(const bool alsoDestroy = false, const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
+            void ClearItems(const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
             {
                 if (items.empty()) return;
-                if (alsoDestroy)
-                    util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Clearing the used pool items, and alsoDestroy (deleting memory) of whole pool: " + util::ToString(alsoDestroy) + "; (destroy both used and cleared items).");
-                else
-                    util::DebugLog("\n[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Cearing the used pool items.");
+                    util::DebugLog("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Cearing the used pool items.");
                 if (unsafe)
-                    util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Also unsafe: "+util::ToString(unsafe)+"; items you clear now won't automatically clear their owner(s) and/or children's owner(s) (from other pools) (or \"dangling\" children). So you can clear them yourself after this in a more efficient / cache coherent pass.");
+                    util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Also unsafe: "+util::ToString(unsafe)+"; items you clear now won't automatically clear their owner(s) and/or children's owner(s) (from other pools) (or \"dangling\" children). So you can clear them yourself after this in a more efficient / cache coherent pass.");
                 if (clearDataLoadedFromStorage)
-                    util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Also clearDataLoadedFromStorage: "+util::ToString(clearDataLoadedFromStorage)+"; for example a model will delete the serialized mesh data, or a texture its image. You don't want this unless you're not using it again in the currently loaded game world.");
+                    util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Also clearDataLoadedFromStorage: "+util::ToString(clearDataLoadedFromStorage)+"; for example a model will delete the serialized mesh data, or a texture its image. You don't want this unless you're not using it again in the currently loaded game world.");
                 const uint32_t maxUsed = maxUsedIndex.load();
                 uint32_t max = maxUsed + 1;
                 if (items.size() * tileSize <= maxUsed)
                 {
-                    util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Clearing anyway, but items.size() * tileSize: \"" +
+                    util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][ClearItems<" + topTypeStr + ">]\t Clearing anyway, but items.size() * tileSize: \"" +
                                     util::ToString(items.size() * tileSize) + "\" <= maxUsedIndex: \"" + util::ToString(maxUsed) +"\"!? Did you resize the pool?");
                     max = (uint32_t)items.size() * tileSize;
                 }
@@ -266,11 +263,7 @@ namespace Game
                     else
                     {
                         #ifdef DEBUG_VERBOSE
-                        if (alsoDestroy)
-                            util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr +
-                                        ">]\t Delete item only: already marked as cleared/unused in pool: " + gid->id.PrintGlobalUidToString() + ".");
-                        else
-                            util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][ClearItems<" + topTypeStr +
+                            util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][ClearItems<" + topTypeStr +
                                         ">]\t Skipping already marked as cleared/unused in pool: " + gid->id.PrintGlobalUidToString() + ".");
                         #endif
                     }
@@ -287,10 +280,6 @@ namespace Game
                 }
                 maxUsedIndex = 0;
                 validSize = 0;
-
-                // [tdbe] not needed here and also it breaks the new tuple foreach
-                //if (alsoDestroy)
-                //    delete this;
             };
             
             void Init(const uint32_t maxPossiblePoolSize, const uint32_t tileSize, const uint32_t tileCount, 
@@ -317,18 +306,18 @@ namespace Game
                         freeIndices[t].push((uint32_t)i);
                 }
             
-                util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool] Initialized. maxPossiblePoolSize: "+
+                util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool] Initialized. maxPossiblePoolSize: "+
                                 util::ToString(maxPossiblePoolSize)+", tileSize: "+util::ToString(tileSize)+", typeUID: "+util::ToString(typeUID)+", topTypeStr: "+topTypeStr + ", typeVersion: "+ util::ToString(typeVersion) +", worldIndex: "+util::ToString(worldIndex));
             };
             
             TiledGameDataSubpool()
             {
-                util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool] Default Constructed.");
+                util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool] Default Constructed.");
             };
 
             ~TiledGameDataSubpool()
             {
-                util::DebugLog("[TiledGameDataPoolsTable][~TiledGameDataSubpool][Destructed<" + topTypeStr + ">] and all its heap items.\n");
+                util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][~TiledGameDataSubpool][Destructed<" + topTypeStr + ">] and all its heap items.\n");
             };
             
             
@@ -402,7 +391,7 @@ namespace Game
                 validSize++;// reduced when clearing an item
 
                 #ifdef DEBUG_VERBOSE
-                util::DebugLog("[TiledGameDataPool][TryClaimInTile<" + topTypeStr + ">]\t Claimed tile: " + util::ToString(tile) + ", indexInTile: " + util::ToString(myIndexInTile) +
+                util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TryClaimInTile<" + topTypeStr + ">]\t Claimed tile: " + util::ToString(tile) + ", indexInTile: " + util::ToString(myIndexInTile) +
                             ", with id: " + itemId->PrintGlobalUidToString() + ", validSize: " + util::ToString(validSize) + ", currentVersion: " + util::ToString(currentVersion));
                 #endif
                 return SpotInPool::FREE_TO_USED;
@@ -417,7 +406,7 @@ namespace Game
             {
                 if (tileCount == 0u || freeIndices.empty())
                 {
-                    util::DebugLog("[TiledGameDataPool][GetFirstFree<" + topTypeStr + ">]\t This pool is full! tileCount: "+util::ToString(tileCount));
+                    util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][GetFirstFree<" + topTypeStr + ">]\t This pool is full! tileCount: "+util::ToString(tileCount));
                     return SpotInPool::FAIL;
                 }
 
@@ -462,13 +451,13 @@ namespace Game
                 if (items.size() <= id.chunkIndex || id.chunkIndex < 0 ||
                 items[id.chunkIndex].size() <= id.indexInChunk || id.indexInChunk < 0)
                 {
-                    util::DebugError("[TiledGameDataPoolsTable][TiledGameDataSubpool][IsIdValidItem<" + topTypeStr + ">]\t ID out of bounds! "+id.PrintGlobalUidToString());
+                    util::DebugError("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][IsIdValidItem<" + topTypeStr + ">]\t ID out of bounds! "+id.PrintGlobalUidToString());
                     return false;
                 }
 
                 if (id.version == GameDataId::FREE)
                 {
-                    util::DebugLog("[TiledGameDataPoolsTable][TiledGameDataSubpool][IsIdValidItem<" + topTypeStr + ">]\t the version of id \"" + id.PrintGlobalUidToString() +
+                    util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][TiledGameDataSubpool][IsIdValidItem<" + topTypeStr + ">]\t the version of id \"" + id.PrintGlobalUidToString() +
                                 "\", is " + util::ToString(GameDataId::FREE) + " (expired or never used).");
                     return false;
                 }
@@ -521,11 +510,11 @@ namespace Game
             return std::get<0>(subpools).items.size();
         };
         
-        void ClearItems(bool alsoDestroy = false, bool unsafe = false, bool clearDataLoadedFromStorage = false)
+        void ClearItems(bool unsafe = false, bool clearDataLoadedFromStorage = false)
         {
-            forEachSubpool([alsoDestroy, unsafe, clearDataLoadedFromStorage](auto& subpoolVec)
+            forEachSubpool([unsafe, clearDataLoadedFromStorage](auto& subpoolVec)
             {
-                subpoolVec.ClearItems(alsoDestroy, unsafe, clearDataLoadedFromStorage);
+                subpoolVec.ClearItems(unsafe, clearDataLoadedFromStorage);
             });
         };
         
@@ -534,8 +523,8 @@ namespace Game
         : tileSize(tileSize), worldIndex(worldIndex), typeVersion(typeVersion)
         {
             std::size_t numTypes = sizeof...(Types);
-            util::DebugLog("\n[TiledGameDataPoolsTable]\t----------------------------------------------------");
-            util::DebugLog("[TiledGameDataPoolsTable]\t Constructing an Archetyped Pool - it's a variadic archetype of "+ util::ToString(numTypes) +" subpools.");
+            util::DebugLog("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"]\t----------------------------------------------------");
+            util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"]\t Constructing an Archetyped Pool - it's a variadic archetype of "+ util::ToString(numTypes) +" subpools.");
             
             tileCount = (uint32_t)((double)maxPossiblePoolSize / (double)tileSize);
             if(tileCount == 0u)
@@ -568,7 +557,7 @@ namespace Game
             // Note: We're calling the global ::operator new[] so the compiler doesn't prioritize and freak out over what destructor variants we may or may not have for our types and constructor.
             memoryArena = ::operator new[]((size_t)tileCount * columnStridedSizeInBytes, 
                                            std::align_val_t{std::hardware_destructive_interference_size});// [tdbe] it's 64 bytes on x86-64 (MSVC default `new` is 16 bytes)
-            util::DebugLog("[TiledGameDataPoolsTable][Layout]\t Contiguous & aligned memoryArena allocated: {" + util::ToString((size_t)tileCount * columnStridedSizeInBytes) + " bytes} = {" + 
+            util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][Layout]\t Contiguous & aligned memoryArena allocated: {" + util::ToString((size_t)tileCount * columnStridedSizeInBytes) + " bytes} = {" + 
                             util::ToString(((double)tileCount * (double)columnStridedSizeInBytes) / (1024.0 * 1024.0)) + " MB}; columnStridedSizeInBytes: " + util::ToString(columnStridedSizeInBytes) + " (the per archetype-column of tiles).");
             for (uint32_t tileIdx = 0; tileIdx < tileCount; tileIdx++)
             {
@@ -579,11 +568,11 @@ namespace Game
                 char* currentColumnBasePointerInMemoryArena = static_cast<char*>(memoryArena) + offset;
                 VariadicIndexedLoopForSubpoolConstructor(std::index_sequence_for<Types...>{}, tileIdx, currentColumnBasePointerInMemoryArena);
             }
-            util::DebugLog("[TiledGameDataPoolsTable]\t Constructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + " and all its subpools and heap items.");
+            util::DebugLog("[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"]\t Constructed Archetyped Pool " + util::BitMaskToString_64u(archetypeMask) + " and all its subpools and heap items.");
             #ifdef DEBUG_VERBOSE
             MeasureAndPrintAllocationLayout();
             #endif
-            util::DebugLog("\n[TiledGameDataPoolsTable]\t----------------------------------------------------\n");
+            util::DebugLog("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"]\t----------------------------------------------------\n");
         };
 
         ~TiledGameDataPoolsTable()
@@ -614,17 +603,17 @@ namespace Game
 
         TiledGameDataPoolsTable(TiledGameDataPoolsTable const& copy)
         {
-            util::DebugError("\n[TiledGameDataPoolsTable] NotImplementedException. Don't copy this / pass by value.");
+            util::DebugError("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"] NotImplementedException. Don't copy this / pass by value.");
         };
         TiledGameDataPoolsTable& operator=(TiledGameDataPoolsTable const& copy) 
         {
-            util::DebugError("\n[TiledGameDataPoolsTable] NotImplementedException. Don't copy this / pass by value.");
+            util::DebugError("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"] NotImplementedException. Don't copy this / pass by value.");
             return *this;
         };
 
         TiledGameDataPoolsTable(TiledGameDataPoolsTable&& rcOther)
         {
-            util::DebugError("\n[TiledGameDataPoolsTable] NotImplementedException. Don't move this.");
+            util::DebugError("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"] NotImplementedException. Don't move this.");
         };
         
         private:
@@ -705,7 +694,7 @@ namespace Game
                 }
                 
                 archetypeMask |= subpool.GetTypeUID();
-                util::DebugLog("\n[TiledGameDataPoolsTable][Constructed a TiledGameDataSubpool<" + subpool.GetTopTypeStr() + ">] T: "+ typeid(T).name() + 
+                util::DebugLog("\n[TiledGameDataPoolsTable][world: "+util::ToString(worldIndex)+"][Constructed a TiledGameDataSubpool<" + subpool.GetTopTypeStr() + ">] T: "+ typeid(T).name() + 
                                 ", maxPossiblePoolSize: " + util::ToString(subpool.GetMaxPossiblePoolSize()) + 
                                 ", world: " + util::ToString(subpool.GetWorldIndex()) + 
                                 ", typeUID: " + util::ToString(subpool.GetTypeUID()) + "_" + subpool.GetTopTypeStr() +
@@ -794,10 +783,10 @@ namespace Game
                 }
                 MeasureBytesOverSubpools(std::index_sequence_for<Types...>{});
                 size_t columnSizeInBytes = ((sizeof(Types) * (size_t)tileSize) + ...);// neat C++17 fold to sum over all Types
-                util::DebugLog("[PoolsTable][Layout]  One \"archetype chunk\" aka \"table column\" (aka e.g. subpool_0 tile_0 + s_1 t_0 + s_2 t_0 together): {" + util::ToString(columnSizeInBytes) + " bytes} = {" + util::ToString((double)columnSizeInBytes / 1024.0) + 
+                util::DebugLog("\n[PoolsTable][Layout]  One \"archetype chunk\" aka \"table column\" (aka e.g. subpool_0 tile_0 + s_1 t_0 + s_2 t_0 together): {" + util::ToString(columnSizeInBytes) + " bytes} = {" + util::ToString((double)columnSizeInBytes / 1024.0) + 
                                 " KB}; all columns: {" + util::ToString(((size_t)columnSizeInBytes * tileCount) / (1024.0 * 1024.0)) + " MB}");
-                util::DebugLog("[PoolsTable][Layout]  Subpools: " + util::ToString(numSubpools) + ", tiles: " + util::ToString(tileCount) + ", Bytes: "
-                                ";\n\t\t\t  measured sum of intra-subpool memory spans column: "+util::ToString(spanSum)+" vs theoretical ideal sum: "+util::ToString(idealSum)+" (got extra headers or gaps?): " + util::ToString(spanSum - idealSum) +
+                util::DebugLog("\n[PoolsTable][Layout]  Elements per tile: " + util::ToString(tileSize) + "; tiles per column (number of subpools): " + util::ToString(sizeof...(Types)) + "; tiles per row: " + util::ToString(tileCount) +
+                                ";\n\t\t\t  measured sum of intra-subpool memory spans column: "+util::ToString(spanSum)+" (bytes) vs theoretical ideal sum: "+util::ToString(idealSum)+"(bytes) (got extra headers or gaps?): " + util::ToString(spanSum - idealSum) +
                                 ";\n\t\t\t  measured cross-subpool columnGap average: " + util::ToString(gaps ? gapSum / gaps : 0) + " vs max: " + util::ToString(gapMax) + " (alignment or padding gaps)" +
                                 ";\n\t\t\t  measured whole table span: " + util::ToString(maxHigh > minLow ? maxHigh - minLow : 0) + " vs tileCount * columnStridedSizeInBytes: " + util::ToString((size_t)tileCount * columnStridedSizeInBytes) + 
                                 ";\n\t\t\t  (columnStridedSizeInBytes: " + util::ToString(columnStridedSizeInBytes) + ", vs unaligned columnSizeInBytes: " + util::ToString(columnSizeInBytes) + " (if we start aligned and allocated monolithically, they should be identical))" +

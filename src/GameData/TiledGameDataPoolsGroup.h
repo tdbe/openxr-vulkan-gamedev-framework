@@ -68,11 +68,17 @@ namespace Game
         }
         
          /// [tdbe] Marks the pool items as empty without clearing memory, check <see cref="TiledGameDataPool::ClearItems"/>
-        void ClearItems(const bool alsoDestroy = false, const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
+        void ClearItems(const bool unsafe = false, const bool clearDataLoadedFromStorage = false)
         {
+            #ifdef DEBUG_VERBOSE
+            util::DebugLog("[TiledGameDataPoolsGroup][ClearItems]\t Clearing Group of TiledGameDataPool (" + util::ToString(pools.size()) +" pools of typeUID: "+ util::ToString(typeUID) + ") - all their items.");
+            #endif
             for(uint16_t p = 0; p < pools.size(); p++)
             {
-                pools[p]->ClearItems(alsoDestroy, unsafe, clearDataLoadedFromStorage);
+                #ifdef DEBUG_VERBOSE
+                util::DebugLog("[TiledGameDataPoolsGroup][ClearItems]\t calling ClearItems on pool at index: "+util::ToString(p));
+                #endif
+                pools[p]->ClearItems(unsafe, clearDataLoadedFromStorage);
             }
         }
         
@@ -80,7 +86,7 @@ namespace Game
                                 const uint32_t maxPossiblePoolSize, const int16_t worldIndex = 0, uint64_t const typeUID = 0u)
         {
             util::DebugLog("\n[TiledGameDataPoolsGroup]\t----------------------------------------------------");
-            util::DebugLog("[TiledGameDataPoolsGroup]\t Constructing a Group of TiledGameDataPool - an ordered vector of "+ util::ToString(orderedByKeyPoolBimap.size()) +" pools of "+ util::ToString(typeUID) +"  and all its pools and heap items.");
+            util::DebugLog("[TiledGameDataPoolsGroup]\t Constructing a Group of TiledGameDataPool - an ordered vector of "+ util::ToString(orderedByKeyPoolBimap.size()) +" pools of "+ util::ToString(typeUID) +"  and all items.");
             
             this->typeUID = typeUID;
             typeVersionsToNamesBimap = orderedByKeyPoolBimap;
@@ -109,7 +115,7 @@ namespace Game
                 i++;
             }
             
-            util::DebugLog("[TiledGameDataPoolsGroup]\t Constructed Group of TiledGameDataPool "+ util::ToString(typeVersionsToNamesBimap.size()) +" pools of "+ util::ToString(typeUID) +" and all its pools and heap items.");
+            util::DebugLog("[TiledGameDataPoolsGroup]\t Constructed Group of TiledGameDataPool ("+ util::ToString(typeVersionsToNamesBimap.size()) +" pools of "+ util::ToString(typeUID) +") and all their items.");
             #ifdef DEBUG_VERBOSE
             // [tdbe] verify if the pool objects are next to each other and start at 64-byte aligned addresses
             size_t alignedPoolObjs = 0;
@@ -126,10 +132,13 @@ namespace Game
         ~TiledGameDataPoolsGroup()
         {
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[~TiledGameDataPoolsGroup]\t Destructing Group of TiledGameDataPool " + util::ToString(pools.size()) +" pools of "+ util::ToString(typeUID) + " and all its pools and heap items.");
+            util::DebugLog("[~TiledGameDataPoolsGroup]\t Destructing Group of TiledGameDataPool (" + util::ToString(pools.size()) +" pools of typeUID: "+ util::ToString(typeUID) + ") and all their items.");
             #endif
             for(uint16_t p = 0; p < pools.size(); p++)
             {
+                #ifdef DEBUG_VERBOSE
+                util::DebugLog("\n[~TiledGameDataPoolsGroup]\t calling destructor on pool at index: "+util::ToString(p));
+                #endif
                 // [tdbe] each pool in a Group is independent and responsible with clearing its allocated memory / items
                 pools[p]->~TiledGameDataPool<Type>();
             }
@@ -138,7 +147,7 @@ namespace Game
                 ::operator delete[](poolsBlock, std::align_val_t{std::hardware_destructive_interference_size});
             pools.clear();
             #ifdef DEBUG_VERBOSE
-            util::DebugLog("[~TiledGameDataPoolsGroup]\t Destructing Group of TiledGameDataPool " + util::ToString(typeVersionsToNamesBimap.size()) +" pools of "+ util::ToString(typeUID) + " and all its pools and heap items.\n");
+            util::DebugLog("[~TiledGameDataPoolsGroup]\t Destructing Group of TiledGameDataPool (" + util::ToString(typeVersionsToNamesBimap.size()) +" pools of typeUID: "+ util::ToString(typeUID) + ") and all their items.\n");
             #endif
         };
 

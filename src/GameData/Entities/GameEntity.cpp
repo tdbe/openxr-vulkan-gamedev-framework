@@ -114,7 +114,7 @@ void GameEntity::ClearItemDependencies()
     #endif
     if (id.IsCleared())
     {
-        util::DebugError("[TiledGameDataPool][ClearItem]\t There's a mistake: you're trying to clear id \"" +
+        util::DebugError("[GameEntity][ClearItem]\t There's a mistake: you're trying to clear id \"" +
                          id.PrintGlobalUidToString() +"\", which is already empty!");
     }
 

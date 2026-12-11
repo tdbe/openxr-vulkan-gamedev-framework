@@ -81,13 +81,13 @@ void WorldObjectsMiscBehaviour::Update(const float deltaTime, const float gameTi
     const Inputspace::InputData &inputData, Inputspace::InputHaptics &inputHaptics)
 {
     Mechanic_bikeObject(gameTime);
-    GameData::Instance().mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(textMat.typeVersion)->GetItem(textMat)->dynamicUniformData.colorMultiplier = 
+    GameData::Instance().mainEntityWorld->materialComponents->GetItem(textMat)->dynamicUniformData.colorMultiplier = 
         RotateMatColor(gameTime, 0.33f);
         // RotateMatColorUnrealistic(gameTime);
-    GameData::Instance().mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(logoMat.typeVersion)->GetItem(logoMat)->dynamicUniformData.colorMultiplier = 
+    GameData::Instance().mainEntityWorld->materialComponents->GetItem(logoMat)->dynamicUniformData.colorMultiplier = 
         RotateMatColor(gameTime, 0.95f);
         // RotateMatColorUnrealistic(gameTime);
-    GameData::Instance().mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(handsMat.typeVersion)->GetItem(handsMat)->dynamicUniformData.colorMultiplier =
+    GameData::Instance().mainEntityWorld->materialComponents->GetItem(handsMat)->dynamicUniformData.colorMultiplier =
         RotateMatColor(gameTime, 0.33f);
         //RotateMatColorUnrealistic(gameTime);
 

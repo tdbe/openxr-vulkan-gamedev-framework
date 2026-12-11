@@ -9,24 +9,17 @@ namespace Game
     /// When you create different "copies" of the same material (e.g. same shader & blending but different uniform properties (color etc)), 
     /// please create them together (next to each other in the <see cref="TiledGameDataPool<CMaterial>"/>) so that the renderer can batch them (update them on the gpu without switching pipelines).
     /// You can take advantage of tiles/chunks in the pool to group them.
-    /// If you add a new material at runtime, you must use an already existing pipeline.
-    /// (to batch materials with out of order pipelines we'd need to create a buffer per pipeline or run a query to sort per pipeline)
+    /// If you add a new material at runtime, you must bind it to an already existing pipeline. But the pipelins is also set up via here <see cref="SetPipelineData"/>.
     struct CMaterial : public GameComponent
     {
-      public:
-        static inline const std::string DEFAULT_VERT_SHADER_NAME = "shaders/Diffuse.vert.spv";
-        static inline const std::string DEFAULT_FRAG_SHADER_NAME = "shaders/Diffuse.frag.spv";
+      public:        
+        /// [tdbe] Find or create the <see cref="CRenderPipeline"/> with the data you provide here.
+        /// Note: Drawcalls are batched in this order: by RenderQueue, by Pipeline, by Material, by Mesh.
+        /// The renderer uses the Pipelines to load the shader from file and load the blends, writes, cull modes, VkRect2D scissor etc to the GPU.
+        /// You normally only set this once per material.
+        void SetPipelineData(uint16_t renderQueueID, const std::string&& newVertShader, const std::string&& newFragShader,
+                            const PipelineMaterialPayload&& pipelineMaterialPayload);
         
-        const std::string& GetVertShaderName() const;
-        const std::string& GetFragShaderName() const;
-        /// [tdbe] <see cref="GameData::shaderHashedPathNames"/>
-        void SetVertShaderName(std::string newVertShader);
-        /// [tdbe] <see cref="GameData::shaderHashedPathNames"/>
-        void SetFragShaderName(std::string newFragShader);
-        
-        Pipeline* GetPipeline();
-        void SetPipeline(Pipeline* pipeline);
-
         void SetVisible(bool isVisible)
         {
             this->isVisible = isVisible;
@@ -56,10 +49,6 @@ namespace Game
             #endif
             GameComponent::NotifyItemCleared(unsafe, clearDataLoadedFromStorage);
             dynamicUniformData = {};
-            vertShaderHashedName = GameData::Instance().shaderHashedPathNames.right.at(DEFAULT_VERT_SHADER_NAME);
-            fragShaderHashedName = GameData::Instance().shaderHashedPathNames.right.at(DEFAULT_FRAG_SHADER_NAME);
-            pipelineData = {};
-            pipeline = nullptr;
             isVisible = true; // [tdbe] don't worry, items with empty versions don't get rendered
         };
 
@@ -79,10 +68,6 @@ namespace Game
     public:
         DynamicMaterialUniformData dynamicUniformData = {};
         
-        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process is started. 
-        /// So define how your material is blended, culled etc, before the game starts, before we create the <see cref="Renderer"/>.
-        PipelineMaterialPayload pipelineData = {};
-        
         /// [tdbe] gl_InstanceIndex in the shader.
         /// [tdbe] memory layout: deliberately here; pipelineData is 44 bytes so there's a free 4-byte padding hole right after it,
         /// filling it shrinks CMaterial from 256 to 248 bytes (the <see cref="owners"/> vector needs 8-byte alignment).
@@ -93,16 +78,8 @@ namespace Game
         /// At some stage of the frame, owners can expire, and this must be updated, <see cref="ClearOwnerId"/>, <see cref="NotifyItemCleared"/>.
         std::vector<GameDataId::ID> owners;
     
-        /// [tdbe] Cannot be changed after the <see cref="Renderer"/> process gets started. 
-        /// Wraps a <see cref="vkPipeline"/>; 
-        /// A pipeline can be and is shared between materials which use the same shader / blend modes etc.
-        Pipeline* pipeline = nullptr;
-        
-        // [tdbe] if you change any of the shaders, the renderer creates a new pipeline with the shaders when the <see cref="Renderer"/> process starts
-        // [tdbe] <see cref="GameData::shaderHashedPathNames"/>
-        size_t vertShaderHashedName;
-        size_t fragShaderHashedName;
-        
+        GameDataId::ID pipelineID;
+    
     public:
         /// [tdbe] starting value of gl_InstanceIndex in the shader
         uint32_t firstInstance = 0u;
