@@ -131,7 +131,9 @@ int main()
     if(util::StrContains(headsetActualMFString, "AetherVR"))
     {
         util::Posef firstPose = worldRootTrans->GetWorldPose();
+        firstPose.position.x = -0.25f;
         firstPose.position.y = 1.7f;
+        firstPose.position.z -= 0.5f;
         worldRootTrans->SetWorldPose(firstPose);
         util::DebugLog("[Game][Main]\t\t Offsetting initial world root because we're running a virtual headset. worldRootTrans: "+ util::ToString(worldRootTrans->GetWorldPose().position));
     }

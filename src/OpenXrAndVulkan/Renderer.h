@@ -1,6 +1,7 @@
 #pragma once
 #include <glm/fwd.hpp>
 #include <vulkan/vulkan.h>
+#include <array>
 #include <vector>
 #include <string>
 #include "Pipeline.h"
@@ -27,7 +28,6 @@ using namespace Inputspace;
 class Context;
 class DataBuffer;
 class Headset;
-class Pipeline;
 class RenderProcess;
 
 /*
@@ -80,15 +80,14 @@ private:
 
     VkCommandPool commandPool = nullptr;
     VkDescriptorPool descriptorPool = nullptr;
-    VkDescriptorSetLayout descriptorSetLayout = nullptr;
+    /// [tdbe] one layout for each pipeline-layout set:
+    /// <see cref="RenderProcess::DESC_SET_PER_FRAME"/>, <see cref="RenderProcess::DESC_SET_MATERIAL"/>, <see cref="RenderProcess::DESC_SET_TRANSFORM"/>
+    std::array<VkDescriptorSetLayout, 3u> descriptorSetLayouts{};
     std::vector<RenderProcess*> renderProcessesCircularBuffer;
     VkPipelineLayout pipelineLayout = nullptr;
-    std::vector<Pipeline *> pipelines;
     DataBuffer* vertexIndexBuffer = nullptr;
     size_t indexOffset = 0u;
     size_t currentRenderProcessIndex = 0u;
-
-    void ClearPipelines();
 
     const int findExistingPipeline(const size_t vertShader, const size_t fragShader, 
                                    const PipelineMaterialPayload& pipelineData) const;

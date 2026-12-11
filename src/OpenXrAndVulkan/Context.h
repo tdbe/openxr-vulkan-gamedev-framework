@@ -64,6 +64,7 @@ private:
   uint32_t drawQueueFamilyIndex = 0u, presentQueueFamilyIndex = 0u;
   VkDevice device = nullptr;
   VkQueue drawQueue = nullptr, presentQueue = nullptr;
+  /// https://www.reddit.com/r/vulkan/comments/k3aprg/comment/ge742je/?utm_source=share&utm_medium=web3x&utm_name=web3xcss&utm_term=1&utm_content=share_button
   VkDeviceSize uniformBufferOffsetAlignment = 0u;
   VkSampleCountFlagBits multisampleCount = VK_SAMPLE_COUNT_1_BIT;
 

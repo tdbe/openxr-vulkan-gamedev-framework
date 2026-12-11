@@ -26,76 +26,78 @@ std::string CMaterial::GetName() const
         return "NO_NAME_MATERIAL";
 }
 
-const std::string& CMaterial::GetVertShaderName() const
+void CMaterial::SetPipelineData(uint16_t renderQueueID, const std::string&& newVertShader, const std::string&& newFragShader,
+                    const PipelineMaterialPayload&& pipelineMaterialPayload)
 {
-    return GameData::Instance().shaderHashedPathNames.left.at(vertShaderHashedName);
-}
-
-const std::string& CMaterial::GetFragShaderName() const
-{
-    return GameData::Instance().shaderHashedPathNames.left.at(fragShaderHashedName);
-}
-
-void CMaterial::SetVertShaderName(std::string newVertShader)
-{
-    if(pipeline != nullptr){
-        util::DebugError("[CMaterial]["+ id.PrintGlobalUidToString() +"][" + GetName() +
-                                            ">][SetVertShaderName]["+newVertShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
-    }
-    else{
-        size_t hash = std::hash<std::string>()(newVertShader);
-        vertShaderHashedName = hash;
-        auto itr = GameData::Instance().shaderHashedPathNames.left.find(hash);
-        if (itr != GameData::Instance().shaderHashedPathNames.left.end()) 
+    auto gameWorld = GameData::Instance().gameWorlds[id.worldIndex];
+    if(pipelineID.IsCleared())
+    {
+        // [tdbe] we assume pipelines are (only) set via Materials (because this is the user-facing, "game engine gui"-facing, asset-pipeline-facing way to do it),
+        // so me must check if this exact same pipeline has already been created via another material.
+        // Although this is done at setup stages only, TODO: make this more efficient e.g. at least search with one thread per chunk or smth.
+        Game::GameDataId::ID foundId = {};
+        Game::CRenderPipeline* pip = nullptr;
         {
-            GameData::Instance().shaderHashedPathNames.left.replace_data(itr, newVertShader);
-        } 
-        else 
+            size_t vertHash = std::hash<std::string>()(newVertShader);
+            size_t fragHash = std::hash<std::string>()(newFragShader);
+            auto pipsAtQueue = gameWorld->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(renderQueueID);
+            
+            for(size_t c = 0; c <= pipsAtQueue->MaxUsedTile(); c++)
+            {
+                for(size_t i = 0; i < pipsAtQueue->items[c].size(); i++)
+                {
+                    if(pipsAtQueue->items[c][i]->id.IsCleared())
+                        continue;
+                    if(vertHash != pipsAtQueue->items[c][i]->GetVertShaderHashedName())
+                        continue;
+                    if(fragHash != pipsAtQueue->items[c][i]->GetFragShaderHashedName())
+                        continue;
+                    if(pipelineMaterialPayload != pipsAtQueue->items[c][i]->GetPipelineMaterialData())
+                        continue;
+                    pip = pipsAtQueue->items[c][i];
+                    foundId = pipsAtQueue->items[c][i]->id;
+                    break;
+                }
+            }
+        }
+        
+        if(!foundId.IsCleared())
         {
-            auto [itr, inserted] = GameData::Instance().shaderHashedPathNames.insert({hash, newVertShader});
+            pipelineID = foundId;
+            pip->AddMaterialToPipeline(id);
+        }
+        else
+        {
+            CRenderPipeline* pip = gameWorld->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(renderQueueID)->GetFreeItem();
+            pip->SetPipelineData(std::move(newVertShader), std::move(newFragShader), std::move(pipelineMaterialPayload));
+            pip->AddMaterialToPipeline(id);
+            pipelineID = pip->id;
         }
     }
-}
-
-void CMaterial::SetFragShaderName(std::string newFragShader)
-{
-    if(pipeline != nullptr){
-        util::DebugError("[CMaterial]["+ id.PrintGlobalUidToString() +"][" + GetName() +
-                                            ">][SetFragShaderName]["+newFragShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
-    }
-    else{
-        size_t hash = std::hash<std::string>()(newFragShader);
-        fragShaderHashedName = hash;
-        auto itr = GameData::Instance().shaderHashedPathNames.left.find(hash);
-        if (itr != GameData::Instance().shaderHashedPathNames.left.end()) 
+    else
+    {
+        // [tdbe] we need to check the existing pipeline, remove ourselves from its references, and if it becomes a dangling pipeline, mark it as Clear.
+        size_t vertHash = std::hash<std::string>()(newVertShader);
+        size_t fragHash = std::hash<std::string>()(newFragShader);
+        auto pipsAtQueue = gameWorld->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(renderQueueID);
+        auto pipeline = pipsAtQueue->GetItem(pipelineID);
+        
+        if(vertHash == pipeline->GetVertShaderHashedName() &&
+            fragHash == pipeline->GetFragShaderHashedName() &&
+            pipelineMaterialPayload == pipeline->GetPipelineMaterialData())
         {
-            GameData::Instance().shaderHashedPathNames.left.replace_data(itr, newFragShader);
-        } 
-        else 
+            pipeline->AddMaterialToPipeline(id);
+            return;
+        }
+        else
         {
-            auto [itr, inserted] = GameData::Instance().shaderHashedPathNames.insert({hash, newFragShader});
+            pipeline->RemoveMaterialFromPipeline(id);
+            CRenderPipeline* newPip = gameWorld->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(renderQueueID)->GetFreeItem();
+            newPip->SetPipelineData(std::move(newVertShader), std::move(newFragShader), std::move(pipelineMaterialPayload));
+            pipeline->AddMaterialToPipeline(id);
+            pipelineID = newPip->id;
         }
     }
-}
-
-const size_t CMaterial::GetVertShaderHashedName()
-{
-    return vertShaderHashedName;
-}
-
-const size_t CMaterial::GetFragShaderHashedName()
-{
-    return fragShaderHashedName;
-}
-
-Pipeline* CMaterial::GetPipeline()
-{
-    return pipeline;
-}
-
-void CMaterial::SetPipeline(Pipeline* pipeline)
-{
-    this->pipeline = pipeline;
 }
 
 size_t CMaterial::CountValidOwners() const

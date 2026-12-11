@@ -123,7 +123,11 @@ GameComponent* GameData::GetComponent(GameDataId::ID id)
     }
     else if (id.typeUID == TypeUIDs.MATERIAL_COMPONENTS)
     {
-        return gameWorlds[id.worldIndex]->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
+        return gameWorlds[id.worldIndex]->materialComponents->GetItem(id);
+    }
+    else if (id.typeUID == TypeUIDs.RENDERPIPELINE_COMPONENTS)
+    {
+        return gameWorlds[id.worldIndex]->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(id.typeVersion)->GetItem(id);
     }
     else if (id.typeUID == TypeUIDs.LIGHT_COMPONENTS)
     {
@@ -178,7 +182,11 @@ void GameData::ClearComponent(GameDataId::ID id, bool unsafe)
     }
     else if (id.typeUID == TypeUIDs.MATERIAL_COMPONENTS)
     {
-        auto pool = gameWorlds[id.worldIndex]->materialComponents->typeVersionsToPoolsBimap.left.at(id.typeVersion);
+        gameWorlds[id.worldIndex]->materialComponents->ClearItem(gameWorlds[id.worldIndex]->materialComponents->GetItem(id), unsafe);
+    }
+    else if (id.typeUID == TypeUIDs.RENDERPIPELINE_COMPONENTS)
+    {
+        auto pool = gameWorlds[id.worldIndex]->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(id.typeVersion);
         pool->ClearItem(pool->GetItem(id), unsafe);
     }
     else if (id.typeUID == TypeUIDs.LIGHT_COMPONENTS)
@@ -351,10 +359,29 @@ bool GameData::LoadShaders()
     bool success = false;
     // [tdbe] TODO: right now the loading is done by the Renderer's init, and the required shaders are named 
     // during the <see cref=CMaterial"/> buildup in the scripted "Scene Setup" in Scripting.hpp.
-    if( CMaterial::DEFAULT_VERT_SHADER_NAME.empty() || CMaterial::DEFAULT_FRAG_SHADER_NAME.empty())
-        util::DebugError("[GameData][LoadShaders] these consts are not constexpr and they didn't get initialized at the right time.");
-    shaderHashedPathNames.insert({std::hash<std::string>()(CMaterial::DEFAULT_VERT_SHADER_NAME), CMaterial::DEFAULT_VERT_SHADER_NAME});
-    shaderHashedPathNames.insert({std::hash<std::string>()(CMaterial::DEFAULT_FRAG_SHADER_NAME), CMaterial::DEFAULT_FRAG_SHADER_NAME});
+        
+    int16_t entityObjectsWorldIndex = GameWorldsIndexOf(mainEntityWorld);
+    //int16_t npcEntityObjectsWorldIndex = GameWorldsIndexOf(npcEntitiesWorld);
+    int16_t vfxEntityWorldIndex = GameWorldsIndexOf(vfxEntityWorld);
+    
+    //uint16_t opaqueQ = TypeUIDs::pipelineRenderQueues.right.at("opaque");
+    //uint16_t lightFixtureQ = TypeUIDs::pipelineRenderQueues.right.at("light_fixtures_opaque");
+    //uint16_t vfxOpaqueQ = TypeUIDs::pipelineRenderQueues.right.at("vfx_after_opaque");
+    //uint16_t glassHaxQ = GameData::TypeUIDs::pipelineRenderQueues.right.at("glassHax");
+    //uint16_t transparentQ = TypeUIDs::pipelineRenderQueues.right.at("transparent");
+    //uint16_t vfxOverlayQ = TypeUIDs::pipelineRenderQueues.right.at("vfx_overlay");
+    
+    if(mainEntityWorld->renderPipelinesAndRenderQueue != nullptr) { util::DebugError("[GameData][LoadShaders]\t Somebody forgot to clear their pool (mainEntityWorld->renderPipelinesAndRenderQueue)!"); mainEntityWorld->renderPipelinesAndRenderQueue->~TiledGameDataPoolsGroup(); }
+    mainEntityWorld->renderPipelinesAndRenderQueue = new TiledGameDataPoolsGroup<CRenderPipeline>(TypeUIDs::pipelineRenderQueues, AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_MATERIALS, 
+                                                                           entityObjectsWorldIndex, TypeUIDs.RENDERPIPELINE_COMPONENTS);
+    
+    if(vfxEntityWorld->renderPipelinesAndRenderQueue != nullptr) { util::DebugError("[GameData][LoadShaders]\t Somebody forgot to clear their pool (vfxEntityWorld->renderPipelinesAndRenderQueue)!"); vfxEntityWorld->renderPipelinesAndRenderQueue->~TiledGameDataPoolsGroup(); }
+    vfxEntityWorld->renderPipelinesAndRenderQueue = new TiledGameDataPoolsGroup<CRenderPipeline>(TypeUIDs::pipelineRenderQueues, AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_VFX_MATERIALS, 
+                                                                           vfxEntityWorldIndex, TypeUIDs.RENDERPIPELINE_COMPONENTS);
+    
+    //CRenderPipeline* gco = mainEntityWorld->renderPipelinesAndRenderQueue->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    
+    
     success = true;
     return success;
 }
@@ -370,63 +397,58 @@ bool GameData::LoadMaterials()
     //int16_t npcEntityObjectsWorldIndex = GameWorldsIndexOf(npcEntitiesWorld);
     int16_t vfxEntityWorldIndex = GameWorldsIndexOf(vfxEntityWorld);
     
-    if(mainEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool!"); mainEntityWorld->materialComponents->~TiledGameDataPoolsGroup(); }
-    mainEntityWorld->materialComponents = new TiledGameDataPoolsGroup<CMaterial>(TypeUIDs::materialRenderQueues, AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_MATERIALS, 
+    if(mainEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool!"); mainEntityWorld->materialComponents->~TiledGameDataPool(); }
+    mainEntityWorld->materialComponents = new TiledGameDataPool<CMaterial>(AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_MATERIALS, 
                                                                         entityObjectsWorldIndex, TypeUIDs.MATERIAL_COMPONENTS);
     
-    if(vfxEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool (vfx entities)!"); vfxEntityWorld->materialComponents->~TiledGameDataPoolsGroup(); }
-    vfxEntityWorld->materialComponents = new TiledGameDataPoolsGroup<CMaterial>(TypeUIDs::materialRenderQueues, AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_VFX_MATERIALS, 
+    if(vfxEntityWorld->materialComponents != nullptr) { util::DebugError("[GameData][LoadMaterials]\t Somebody forgot to clear their pool (vfx entities)!"); vfxEntityWorld->materialComponents->~TiledGameDataPool(); }
+    vfxEntityWorld->materialComponents = new TiledGameDataPool<CMaterial>(AllocationMagicNumbers::POOL_TILE_DEFAULT_SIZE, AllocationMagicNumbers::MAX_VFX_MATERIALS, 
                                                                            vfxEntityWorldIndex, TypeUIDs.MATERIAL_COMPONENTS);
-    uint16_t opaqueQ = TypeUIDs::materialRenderQueues.right.at("opaque");
-    uint16_t lightFixtureQ = TypeUIDs::materialRenderQueues.right.at("light_fixtures_opaque");
-    uint16_t vfxOpaqueQ = TypeUIDs::materialRenderQueues.right.at("vfx_after_opaque");
-    uint16_t transparentQ = TypeUIDs::materialRenderQueues.right.at("transparent");
-    uint16_t vfxOverlayQ = TypeUIDs::materialRenderQueues.right.at("vfx_overlay");
     
-    CMaterial* gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    CMaterial* gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"skyMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseMetalishMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseStoneMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseTripIcosphereMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseEyesMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
     
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"textMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(opaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"logoMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
     // [tdbe] ^ all the (entities with the) materials above are meant to have the same diffuse style opaque blend pipeline
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(lightFixtureQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"squidMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(lightFixtureQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"lightMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(lightFixtureQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"tentacleLightMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
     
     
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOpaqueQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"groundMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
@@ -440,44 +462,44 @@ bool GameData::LoadMaterials()
     // (otherwise the lack of triangle/any sorting will result in the same object's backfaces sometimes being rendered on top of its frontfaces)
     // (an entity (and its model component) can have multiple materials, the engine doesn't care / enforce it but only copies the unioform data from the first entry.)
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseTransparentBackfaceInstancedMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"bikeTransparentBackfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"diffuseTransparentFrontfaceInstancedMaterialComp", gco->id});
     ConfiguredGameMaterial(gco); 
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"bikeTransparentFrontfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"glassTransparentBackfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
-    gco = mainEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(transparentQ)->GetFreeItem();
+    gco = mainEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"glassTransparentFrontfaceMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
     // [tdbe] VFX materials
 
-    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    gco = vfxEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"skyOfChaperoneMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
     
-    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    gco = vfxEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"floorGridMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    gco = vfxEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"ceilingGridMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
-    gco = vfxEntityWorld->materialComponents->typeVersionsToPoolsBimap.left.at(vfxOverlayQ)->GetFreeItem();
+    gco = vfxEntityWorld->materialComponents->GetFreeItem();
     namedMaterialComponentIDs[gco->id.worldIndex].insert({"handsMaterialComp", gco->id});
     ConfiguredGameMaterial(gco);
 
@@ -1500,6 +1522,11 @@ bool Game::GameData::UnLoadGameWorlds(bool fast)
         mainEntityWorld->materialComponents->ClearItems(fast);
         mainEntityWorld->materialComponents = nullptr;
     }
+    if(mainEntityWorld->renderPipelinesAndRenderQueue != nullptr)
+    {
+        mainEntityWorld->renderPipelinesAndRenderQueue->ClearItems(fast);
+        mainEntityWorld->renderPipelinesAndRenderQueue = nullptr;
+    }
     if(mainEntityWorld->lightComponents != nullptr)
     {
         mainEntityWorld->lightComponents->ClearItems(fast);
@@ -1515,6 +1542,11 @@ bool Game::GameData::UnLoadGameWorlds(bool fast)
     {
         vfxEntityWorld->materialComponents->ClearItems(fast);
         vfxEntityWorld->materialComponents = nullptr;
+    }
+    if(vfxEntityWorld->renderPipelinesAndRenderQueue != nullptr)
+    {
+        vfxEntityWorld->renderPipelinesAndRenderQueue->ClearItems(fast);
+        vfxEntityWorld->renderPipelinesAndRenderQueue = nullptr;
     }
     if(vfxEntityWorld->lightComponents != nullptr)
     {
@@ -1578,8 +1610,14 @@ void Game::GameData::DeleteComponentPools()
         if(mainEntityWorld->materialComponents != nullptr)
         {
             mainEntityWorld->materialComponents->ClearItems(fast);
-            mainEntityWorld->materialComponents->~TiledGameDataPoolsGroup();
+            mainEntityWorld->materialComponents->~TiledGameDataPool();
             mainEntityWorld->materialComponents = nullptr;
+        }
+        if(mainEntityWorld->materialComponents != nullptr)
+        {
+            mainEntityWorld->renderPipelinesAndRenderQueue->ClearItems(fast);
+            mainEntityWorld->renderPipelinesAndRenderQueue->~TiledGameDataPoolsGroup();
+            mainEntityWorld->renderPipelinesAndRenderQueue = nullptr;
         }
         if(mainEntityWorld->lightComponents != nullptr)
         {
@@ -1606,8 +1644,14 @@ void Game::GameData::DeleteComponentPools()
         if(vfxEntityWorld->materialComponents != nullptr)
         {
             vfxEntityWorld->materialComponents->ClearItems(fast);
-            vfxEntityWorld->materialComponents->~TiledGameDataPoolsGroup();
+            vfxEntityWorld->materialComponents->~TiledGameDataPool();
             vfxEntityWorld->materialComponents = nullptr;
+        }
+        if(vfxEntityWorld->materialComponents != nullptr)
+        {
+            vfxEntityWorld->renderPipelinesAndRenderQueue->ClearItems(fast);
+            vfxEntityWorld->renderPipelinesAndRenderQueue->~TiledGameDataPoolsGroup();
+            vfxEntityWorld->renderPipelinesAndRenderQueue = nullptr;
         }
         if(vfxEntityWorld->lightComponents != nullptr)
         {

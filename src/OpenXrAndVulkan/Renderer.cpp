@@ -45,16 +45,17 @@ Renderer::Renderer(const Context* context,
     std::array<VkDescriptorPoolSize, 2u> descriptorPoolSizes;
 
     descriptorPoolSizes.at(0u).type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-    descriptorPoolSizes.at(0u).descriptorCount = static_cast<uint32_t>(framesInFlight * 2u);
+    // [tdbe] 3u descriptor sets per render process (e.g. per-frame / material / transform)
+    descriptorPoolSizes.at(0u).descriptorCount = static_cast<uint32_t>(framesInFlight * 3u); // [tdbe] set 1 has 2 (mat vertex + mat fragment), set 2 transform
 
     descriptorPoolSizes.at(1u).type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    descriptorPoolSizes.at(1u).descriptorCount = static_cast<uint32_t>(framesInFlight * 2u);
+    descriptorPoolSizes.at(1u).descriptorCount = static_cast<uint32_t>(framesInFlight * 3u); // [tdbe] set 0 has 3 (per-frame vertex + per-frame fragment + lights)
 
     VkDescriptorPoolCreateInfo descriptorPoolCreateInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     descriptorPoolCreateInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;
     descriptorPoolCreateInfo.poolSizeCount = static_cast<uint32_t>(descriptorPoolSizes.size());
     descriptorPoolCreateInfo.pPoolSizes = descriptorPoolSizes.data();
-    descriptorPoolCreateInfo.maxSets = static_cast<uint32_t>(framesInFlight);
+    descriptorPoolCreateInfo.maxSets = static_cast<uint32_t>(framesInFlight * 3u);
     if (vkCreateDescriptorPool(device, &descriptorPoolCreateInfo, nullptr, &descriptorPool) != VK_SUCCESS)
     {
         util::DebugError("[Renderer] can't vkCreateDescriptorPool!");
@@ -70,73 +71,98 @@ Renderer::Renderer(const Context* context,
     //        - the way this shader is rendered (e.g. depth test, culling, blending, etc.)
     //        Make a pipeline for a shader (for one kind of vertex-fragment or render stage / subpass).
     //        A "Material" would belong to a pipeline (subscribe to a format of uniform buffers) and source 
-    //        different data for the descriptor sets (ie properties (DynamicFragmentUniformData, 
-    //        DynamicMaterialUniformData)). 
+    //        different data for the descriptor sets (ie properties (DynamicMaterialFragmentData, 
+    //        DynamicMaterialUniformData)).
+    //        I actually also created groups called <see cref="GameData::TypeUIDs::pipelineRenderQueues"/> that come before pipelines.
     //        
     //        If your material doesn't change the vertex or pipeline payload (e.g. blending), you can reuse an existing pipeline.
-    //        My Material components can & do share pipelines, but I don't batch the drawcalls by pipeline, I batch by material. 
-    //        (Which can be less efficient if you have many materials with the same pipeline but not next to each other in the 
-    //        material data pool. But I do create them next to each other and their pipeline doesn't change across their lifetime.
-    //        (To batch materials with out of order pipelines, in the material buffer, we'd need a way to sort them, e.g. a new 
-    //        buffer just for pipelines, with Material children with game Entity owners... not worth it.))
-    // 
-    //        (Or you can also just raw-dog it and change pipelines and properties here and there while making your drawcalls 
-    //        and not have any materials.)
+    //        My Material components can & do share pipelines, and I (will) batch the drawcalls by render queue > pipeline > material > model > transform. 
 
-    // Create a descriptor set layout
-    std::array<VkDescriptorSetLayoutBinding, 4u> descriptorSetLayoutBindings;
+    // Create one descriptor set layout per pipeline-layout set:
+    // [tdbe] Update:
+    // set 0: per-frame globals (once per frame)
+    // set 1: per-material dynamic,
+    // set 2: per-transform dynamic (per drawcall but it's just a command buffer offset).
+    // [tdbe] TODO: add textures (combinedImageSamplers) to the per-material set.
 
-    // [tdbe] NOTE: TODO: We also need a descriptor set layout that supports textures,
-    // and a descriptor set per-material, (or descriptor set data per-materal),
-    // to bind textures to each material.
+    // [tdbe] set 0: per-frame globals
+    std::array<VkDescriptorSetLayoutBinding, 3u> perFrameSetBindings;
 
-    // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc
+    // [tdbe] cross-shader global per-frame vertex
+    perFrameSetBindings.at(0u).binding = 0u;
+    perFrameSetBindings.at(0u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    perFrameSetBindings.at(0u).descriptorCount = 1u;
+    perFrameSetBindings.at(0u).stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    perFrameSetBindings.at(0u).pImmutableSamplers = nullptr;
 
-    // [tdbe] cross-shader global (pipeline/descriptorset wide) vertex static
-    descriptorSetLayoutBindings.at(0u).binding = 0u;
-    descriptorSetLayoutBindings.at(0u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    descriptorSetLayoutBindings.at(0u).descriptorCount = 1u;
-    descriptorSetLayoutBindings.at(0u).stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-    descriptorSetLayoutBindings.at(0u).pImmutableSamplers = nullptr;
+    // [tdbe] cross-shader global per-frame fragment
+    perFrameSetBindings.at(1u).binding = 1u;
+    perFrameSetBindings.at(1u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    perFrameSetBindings.at(1u).descriptorCount = 1u;
+    perFrameSetBindings.at(1u).stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    perFrameSetBindings.at(1u).pImmutableSamplers = nullptr;
 
-    // [tdbe] cross-shader global (pipeline/descriptorset wide) fragment static
-    descriptorSetLayoutBindings.at(1u).binding = 1u;
-    descriptorSetLayoutBindings.at(1u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    descriptorSetLayoutBindings.at(1u).descriptorCount = 1u;
-    descriptorSetLayoutBindings.at(1u).stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-    descriptorSetLayoutBindings.at(1u).pImmutableSamplers = nullptr;
+    // [tdbe] cross-shader global per-light
+    perFrameSetBindings.at(2u).binding = 2u;
+    perFrameSetBindings.at(2u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    perFrameSetBindings.at(2u).descriptorCount = 1u;
+    perFrameSetBindings.at(2u).stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    perFrameSetBindings.at(2u).pImmutableSamplers = nullptr;
 
-    // [tdbe] per model/mesh data, vertex dynamic;
-    descriptorSetLayoutBindings.at(2u).binding = 2u;
-    descriptorSetLayoutBindings.at(2u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-    descriptorSetLayoutBindings.at(2u).descriptorCount = 1u;
-    descriptorSetLayoutBindings.at(2u).stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-    descriptorSetLayoutBindings.at(2u).pImmutableSamplers = nullptr;
+    // [tdbe] set 1: per-material dynamic data
+    std::array<VkDescriptorSetLayoutBinding, 2u> materialSetBindings;
 
-    // [tdbe] per model/mesh data, fragment dynamic;
-    descriptorSetLayoutBindings.at(3u).binding = 3u;
-    descriptorSetLayoutBindings.at(3u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
-    descriptorSetLayoutBindings.at(3u).descriptorCount = 1u;
-    descriptorSetLayoutBindings.at(3u).stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-    descriptorSetLayoutBindings.at(3u).pImmutableSamplers = nullptr;
+    // [tdbe] per material vertex dynamic data
+    materialSetBindings.at(0u).binding = 0u;
+    materialSetBindings.at(0u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+    materialSetBindings.at(0u).descriptorCount = 1u;
+    materialSetBindings.at(0u).stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    materialSetBindings.at(0u).pImmutableSamplers = nullptr;
 
-    VkDescriptorSetLayoutCreateInfo descriptorSetLayoutCreateInfo{
-        VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO
-    };
-    descriptorSetLayoutCreateInfo.bindingCount = static_cast<uint32_t>(descriptorSetLayoutBindings.size());
-    descriptorSetLayoutCreateInfo.pBindings = descriptorSetLayoutBindings.data();
-    if (vkCreateDescriptorSetLayout(device, &descriptorSetLayoutCreateInfo, nullptr, &descriptorSetLayout) !=
-        VK_SUCCESS)
+    // [tdbe] per material fragment dynamic data
+    materialSetBindings.at(1u).binding = 1u;
+    materialSetBindings.at(1u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+    materialSetBindings.at(1u).descriptorCount = 1u;
+    materialSetBindings.at(1u).stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    materialSetBindings.at(1u).pImmutableSamplers = nullptr;
+
+    // [tdbe] set 2: per-transform dynamic data
+    std::array<VkDescriptorSetLayoutBinding, 1u> transformSetBindings;
+
+    // [tdbe] per model/mesh vertex dynamic data
+    transformSetBindings.at(0u).binding = 0u;
+    transformSetBindings.at(0u).descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+    transformSetBindings.at(0u).descriptorCount = 1u;
+    transformSetBindings.at(0u).stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    transformSetBindings.at(0u).pImmutableSamplers = nullptr;
+
+    const std::array<const VkDescriptorSetLayoutBinding*, 3u> setBindings{perFrameSetBindings.data(),
+                                                                          materialSetBindings.data(),
+                                                                          transformSetBindings.data()};
+    const std::array<uint32_t, 3u> setBindingCounts{static_cast<uint32_t>(perFrameSetBindings.size()),
+                                                    static_cast<uint32_t>(materialSetBindings.size()),
+                                                    static_cast<uint32_t>(transformSetBindings.size())};
+    for (size_t s = 0u; s < descriptorSetLayouts.size(); s++)
     {
-        util::DebugError("[Renderer] can't vkCreateDescriptorSetLayout!");
-        valid = false;
-        return;
+        VkDescriptorSetLayoutCreateInfo descriptorSetLayoutCreateInfo{
+            VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO
+        };
+        descriptorSetLayoutCreateInfo.bindingCount = setBindingCounts.at(s);
+        descriptorSetLayoutCreateInfo.pBindings = setBindings.at(s);
+        if (vkCreateDescriptorSetLayout(device, &descriptorSetLayoutCreateInfo, nullptr, &descriptorSetLayouts.at(s)) !=
+            VK_SUCCESS)
+        {
+            util::DebugError("[Renderer] can't vkCreateDescriptorSetLayout!");
+            valid = false;
+            return;
+        }
     }
 
     // Create a pipeline layout
+    // [tdbe] the 3 descriptor sets above, flat and in order
     VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    pipelineLayoutCreateInfo.pSetLayouts = &descriptorSetLayout;
-    pipelineLayoutCreateInfo.setLayoutCount = 1u;
+    pipelineLayoutCreateInfo.pSetLayouts = descriptorSetLayouts.data();
+    pipelineLayoutCreateInfo.setLayoutCount = static_cast<uint32_t>(descriptorSetLayouts.size());
     if (vkCreatePipelineLayout(device, &pipelineLayoutCreateInfo, nullptr, &pipelineLayout) != VK_SUCCESS)
     {
         util::DebugError("[Renderer] can't vkCreatePipelineLayout!");
@@ -148,14 +174,8 @@ Renderer::Renderer(const Context* context,
     renderProcessesCircularBuffer.resize(framesInFlight);
     for (RenderProcess*& renderProcess : renderProcessesCircularBuffer)
     {
-        renderProcess =
-            new RenderProcess(context, commandPool, descriptorPool, descriptorSetLayout);
-        if (!renderProcess->IsValid())
-        {
-            util::DebugError("[Renderer] can't create renderProcess!");
-            valid = false;
-            return;
-        }
+        // [tdbe] constructor does nothing, validity checks start with AllocateDescriptorSetsUniformBuffers.
+        renderProcess = new RenderProcess(context, commandPool, descriptorPool, descriptorSetLayouts);
     }
 }
 
@@ -175,16 +195,13 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     for(size_t w = 0; w < gameWorlds.size(); w++)
     {
         maxPossibleRenderableEntities += gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxSize();
-        for(size_t g = 0; g < gameWorlds[w]->materialComponents->pools.size(); g++)
-        {
-            maxPossibleNumMaterials += gameWorlds[w]->materialComponents->pools[g]->MaxSize();
-        }
+        maxPossibleNumMaterials += gameWorlds[w]->materialComponents->MaxSize();
     }
     util::DebugLog("\n[Game][Renderer][SetUpRenderProcesses] maxPossibleRenderableEntities: "+util::ToString(maxPossibleRenderableEntities)+"; maxPossibleNumMaterials: "+util::ToString(maxPossibleNumMaterials));
     
     for (RenderProcess* renderProcess : renderProcessesCircularBuffer)
     {
-        renderProcess->AllocateDescriptorSetsUniformBuffers(maxPossibleRenderableEntities);
+        renderProcess->AllocateDescriptorSetsUniformBuffers(maxPossibleRenderableEntities, maxPossibleNumMaterials);
         if (!renderProcess->IsValid())
         {
             util::DebugError("[Renderer] can't AllocateDescriptorSetsUniformBuffers! entities: " +
@@ -228,59 +245,30 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     vertexInputAttributeUv.format = VK_FORMAT_R32G32_SFLOAT;
     vertexInputAttributeUv.offset = offsetof(Vertex, uv);
 
-    ClearPipelines();// [tdbe] it would be very weird to call this function more than once
-    pipelines.resize(0);
-    /* Manual creation:
-    pipelines[0] = new Pipeline(context, pipelineLayout, headset->getVkRenderPass(), "shaders/Diffuse.vert.spv",
-    "shaders/Diffuse.frag.spv", { vertexInputBindingDescription }, { vertexInputAttributePosition,
-    vertexInputAttributeColor }, pipelineMaterialPayload);
-    */
+    // [tdbe] TODO: multithread this if vulkan allows?
+    // [tdbe] go through the pipeline pools and bind the vulkan render parameters to finish the pipelines setups started when we defined the materials
     for(size_t w = 0; w < gameWorlds.size(); w++)
     {
-        for(size_t p = 0; p < gameWorlds[w]->materialComponents->pools.size(); p++)
+        for(size_t p = 0; p < gameWorlds[w]->renderPipelinesAndRenderQueue->pools.size(); p++)
         {
-            for (size_t chunk = 0; chunk <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); chunk++)
+            for (size_t chunk = 0; chunk <= gameWorlds[w]->renderPipelinesAndRenderQueue->pools[p]->MaxUsedTile(); chunk++)
             {
-                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[chunk].size(); i++)
+                for (size_t i = 0; i < gameWorlds[w]->renderPipelinesAndRenderQueue->pools[p]->items[chunk].size(); i++)
                 {
-                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[chunk][i];
-                    if (mat->id.IsCleared())
+                    auto pipe = gameWorlds[w]->renderPipelinesAndRenderQueue->pools[p]->items[chunk][i];
+                    if(pipe->id.IsCleared())
                         continue;
-                    // [tdbe] inefficient checking, but there aren't (ever) that many materials
-                    int pipelineExistsAt = findExistingPipeline(mat->GetVertShaderHashedName(), 
-                                                                mat->GetFragShaderHashedName(), 
-                                                                mat->pipelineData);
-                    // std::util::DebugLog("[Renderer][log] pipelining materials: index: {%d}, shader.name: {%s}, exists: {%d}\n", i,
-                    // materials[i]->fragShaderName.c_str(), pipelineExistsAt );
-
-                    // [tdbe] specific pipeline:
-                    // if(i == 0){
-                    //  materials[i]->pipeline = pipelines[0];
-                    //} else
-
-                    if (pipelineExistsAt > -1)
-                    {
-                        mat->SetPipeline(pipelines[pipelineExistsAt]);
-                    } // [tdbe] create a new pipeline from material shader name, with default parameters
-                    else
-                    {
-                        pipelines.emplace_back(
-                            new Pipeline(context, pipelineLayout, headset->getVkRenderPass(), 
-                                        mat->GetVertShaderName(),
-                                        mat->GetFragShaderName(), 
-                                        { vertexInputBindingDescription },
-                                        {   vertexInputAttributePosition, 
+                    pipe->RendererSetup(context, pipelineLayout, 
+                                        headset->getVkRenderPass(), 
+                                        { vertexInputBindingDescription }, 
+                                        { vertexInputAttributePosition, 
                                             vertexInputAttributeNormal, 
                                             vertexInputAttributeColor, 
-                                            vertexInputAttributeUv },                             
-                                        mat->pipelineData));
-                        mat->SetPipeline(pipelines[pipelines.size() - 1]);
-                    }
-
-                    if (!mat->GetPipeline()->IsValid())
+                                            vertexInputAttributeUv });
+                        
+                    if (!pipe->IsValid())
                     {
-                        util::DebugError("[Renderer] can't create vk pipeline for material! pipelines.size(): " +
-                                        util::ToString(pipelines.size()) + "; mat->id: " + mat->id.PrintGlobalUidToString());
+                        util::DebugError("[Renderer] can't create vk pipeline! pipe->id: " + pipe->id.PrintGlobalUidToString());
                         valid = false;
                         return;
                     }
@@ -345,24 +333,6 @@ void Renderer::SetUpRenderProcesses(const Game::MeshData* meshData,
     util::DebugLog("[Game][Renderer][SetUpRenderProcesses]\t\t~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");
 }
 
-// returns i of pipeline vectors, or -1 if a pipeline for these shaders hasn't been created yet.
-const int Renderer::findExistingPipeline(const size_t vertShader,
-                                         const size_t fragShader,
-                                         const PipelineMaterialPayload& pipelineData) const
-{
-    for (size_t i = 0; i < pipelines.size(); i++)
-    {
-        if (pipelines[i]->GetVertShaderHashedName() == vertShader && pipelines[i]->GetFragShaderHashedName() == fragShader)
-        {
-            if (pipelineData == pipelines[i]->GetPipelineMaterialData())
-            {
-                return (int)i;
-            }
-        }
-    }
-    return -1;
-}
-
 /// [tdbe] needs to match a gpu-friendly global entity index of all renderable entity buffers concatenated.
 // [tdbe] Note: wanted to count CModels but they can be added or removed and would cause massive inefficiencies.
 // Instead, if you want to designate a type of object that will never be sent to the GPU, thus not counted here,
@@ -393,6 +363,20 @@ const size_t LightsGetFlatIndexForGlobalDynamicUniformData(const GameDataId::ID&
         maxElementsSoFar += gameWorlds[k]->lightComponents->MaxSize();
     return id.indexInChunk + 
             id.chunkIndex * gameWorlds[w]->lightComponents->TileSize() +
+            maxElementsSoFar;
+}
+
+/// [tdbe] needs to match the gpu-friendly global material index of all material pools across all worlds concatenated.
+/// see <see cref="RenderProcess::AllocateDescriptorSetsUniformBuffers"/>
+const size_t MaterialsGetFlatIndexForGlobalDynamicUniformData(const GameDataId::ID& id, 
+                                                    const std::vector<GameData::GameWorld*>& gameWorlds,
+                                                    const size_t w)
+{
+    size_t maxElementsSoFar = 0;
+    for(size_t k=0; k < id.worldIndex; k++)
+        maxElementsSoFar += gameWorlds[k]->materialComponents->MaxSize();
+    return id.indexInChunk + 
+            id.chunkIndex * gameWorlds[w]->materialComponents->TileSize() +
             maxElementsSoFar;
 }
 
@@ -444,6 +428,7 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
     {
         for(size_t w = 0; w < gameWorlds.size(); w++)
         {
+            // [tdbe] per transform dynamic data (descriptor set 2)
             for (size_t chunk = 0; chunk <= gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().MaxUsedTile(); chunk++)
             {
                 for (size_t i = 0; i < gameWorlds[w]->entityArchetypePool->GetSubpoolByType<GameEntityObject>().items[chunk].size(); i++)
@@ -452,80 +437,48 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
 
                     if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
                         continue;
-                    
-                    auto matIDs = gameEntity->GetComponentIDsByTypeUID(GameData::Instance().TypeUIDs.MATERIAL_COMPONENTS);
-                    if (matIDs.size() == 0)
-                        continue;
-                    
-                    // [tdbe] Note: / future todo: although we don't want to multiple materials on the same entity, 
-                    // there's currently an exception on the transparent materials (we render all the backfaces of 
-                    // all transparents first, and then all the frontfaces).
 
-                    // [tdbe] We only save the non-pipeline data of the first available & visible material.
-                    // (as in we only push to the gpu, one slot per material-component-vector of the owner-entity).
-                    auto mat = gameWorlds[w]->materialComponents->typeVersionsToPoolsBimap.left.at(matIDs[0].typeVersion)->GetItem(matIDs[0]); 
-                    {
-                        // [tdbe] fine because some entities might not (yet) have a material component.
-                        // and if we just cleared or disabled something, it won't get a drwacall and it's ok to leave the data on the gpu.
-                        // [tdbe] protip: broadly speaking it's okay to skip^ pool elements, it's also part of best average case performance.
-                        if (mat == nullptr) 
-                            continue;
-                        if (!mat->IsVisible()) 
-                            continue;
-                        //[tdbe] TODO: ECS parallelization: we know in the material what UID the owning entity is, so
-                        // - run a thread per Material pool chunk
-                        // - for each owner UID of a Material shared component in this pool chunk
-                        // - derive the respective globalIndex and send the relevant info to the dynamic uniform data.
-                        // [tdbe] TODO: do the same for the entity loop:
-                        // - instead of looping the entities, go through the Transform pool (although the transform is in the same chunk column as the entity)
-                        // - one thread per chunk for the transforms
-                        // - derive the blobalIndex and send the relevant info to the dynamic uniform data.
-                        // [tdbe] TODO: same for lights
-                        
-                        const size_t globalIndex = RenderablesGetFlatIndexForGlobalDynamicUniformData(gameEntity->id, gameWorlds, w);
-                        CTransform* trans = gameEntity->GetComponentByTypeIndex<CTransform>();
-                        renderProcess->dynamicVertexUniformData[globalIndex].worldMatrix = trans->GetWorldMatrix();
-                        renderProcess->dynamicVertexUniformData[globalIndex].colorMultiplier =
-                            mat->dynamicUniformData.colorMultiplier;
-                        renderProcess->dynamicVertexUniformData[globalIndex].instanceCount = (int)mat->instanceCount;
-                        renderProcess->dynamicVertexUniformData[globalIndex].perMaterialFlags =
-                            mat->dynamicUniformData.perMaterialVertexFlags;
-                        // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc
-                        mat->dynamicUniformData.brdfData.y =
-                            glm::clamp(mat->dynamicUniformData.brdfData.y, FROSTBITE_MIN_ROUGHNESS, 1.0f);
-                        renderProcess->dynamicFragmentUniformData[globalIndex].brdfData = mat->dynamicUniformData.brdfData;
-                        renderProcess->dynamicFragmentUniformData[globalIndex].ior = mat->dynamicUniformData.ior;
-                        renderProcess->dynamicFragmentUniformData[globalIndex].perMaterialFlags =
-                            mat->dynamicUniformData.perMaterialFragmentFlags;
-                    }
+                    if (gameEntity->GetComponentIDsByTypeUID(GameData::Instance().TypeUIDs.MATERIAL_COMPONENTS).size() == 0)
+                        continue;
+                    if (gameEntity->GetComponentByTypeIndex<Game::CModel>() == nullptr)
+                        continue;
+
+                    // [tdbe] protip: broadly speaking it's okay to skip pool elements, it's also part of best average case performance.
+                    // [tdbe] TODO: ECS parallelization: instead of looping the entities, go through the Transform pool (although the transform is in the same chunk column as the entity);
+                    // one thread per chunk for the transforms, derive the globalIndex and send the relevant info to the dynamic uniform data.
+
+                    const size_t globalIndex = RenderablesGetFlatIndexForGlobalDynamicUniformData(gameEntity->id, gameWorlds, w);
+                    CTransform* trans = gameEntity->GetComponentByTypeIndex<CTransform>();
+                    renderProcess->dynamicTransformData[globalIndex].worldMatrix = trans->GetWorldMatrix();
                 }
             }
-            
-            float ipd = glm::distance(glm::vec3(renderProcess->staticVertexUniformData.viewMatrixes.at(0)[3]),
-                    glm::vec3(renderProcess->staticVertexUniformData.viewMatrixes.at(
-                        1)[3])); // [tdbe] TODO: is this the right way to get ipd? khronos forum trolls be out there
-                                // gaslighting that there's no ipd in the api because "ipd isn't a thing any more";
-                                // but hoo-mans still have 2 eyes, and in shaders I still want to know
-                                // how far away the other eye is.
 
-        renderProcess->staticVertexUniformData.ipd = ipd;
-        renderProcess->staticVertexUniformData.time = time;
-        renderProcess->staticVertexUniformData.inLocomotion = (int)playerIsInChaperone;
-        renderProcess->staticVertexUniformData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::LEFT) =
-            cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::LEFT];
-        renderProcess->staticVertexUniformData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::RIGHT) =
-            cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::RIGHT];
-        auto eyePoses = headset->getEyePoses();
-        glm::mat4 invCameraMatrix = glm::inverse(cameraMatrix);
-        for (size_t eyeIndex = 0u; eyeIndex < headset->getEyeCount(); ++eyeIndex)
-        {
-            renderProcess->staticVertexUniformData.viewMatrixes.at(eyeIndex) =
-                headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
-            glm::mat4 cam = cameraMatrix * inputData.eyePoseMatrixes[eyeIndex];
-            renderProcess->staticVertexUniformData.cameraWorldMatrixes.at(eyeIndex) = cam;
-            renderProcess->staticVertexUniformData.viewProjectionMatrixes.at(eyeIndex) =
-                headset->getEyeProjectionMatrix(eyeIndex) * headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
-        }
+            // [tdbe] per material dynamic data (descriptor set 1) shared by all entities that use this material. 
+            // Note: / future todo: although we don't want to have multiple materials on the same entity, 
+            // there's currently an exception on the transparent materials (we render all the backfaces of all transparents first, and then all the frontfaces).
+            for (size_t chunk = 0; chunk <= gameWorlds[w]->materialComponents->MaxUsedTile(); chunk++)
+            {
+                for (size_t i = 0; i < gameWorlds[w]->materialComponents->items[chunk].size(); i++)
+                {
+                    CMaterial* mat = gameWorlds[w]->materialComponents->items[chunk][i];
+                    if (mat->id.IsCleared() || !mat->IsVisible())
+                        continue;
+                    //[tdbe] TODO: ECS parallelization e.g. run a thread per Material pool chunk, derive the flat index and write the dynamic uniform data.
+
+                    const size_t materialFlatIndex = MaterialsGetFlatIndexForGlobalDynamicUniformData(mat->id, gameWorlds, w);
+                    mat->dynamicUniformData.brdfData.y =
+                        glm::clamp(mat->dynamicUniformData.brdfData.y, FROSTBITE_MIN_ROUGHNESS, 1.0f);
+                    renderProcess->dynamicMaterialVertexData[materialFlatIndex].colorMultiplier =
+                        mat->dynamicUniformData.colorMultiplier;
+                    renderProcess->dynamicMaterialVertexData[materialFlatIndex].perMaterialFlags =
+                        mat->dynamicUniformData.perMaterialVertexFlags;
+                    renderProcess->dynamicMaterialVertexData[materialFlatIndex].instanceCount = (int)mat->instanceCount;
+                    renderProcess->dynamicMaterialFragmentData[materialFlatIndex].brdfData = mat->dynamicUniformData.brdfData;
+                    renderProcess->dynamicMaterialFragmentData[materialFlatIndex].ior = mat->dynamicUniformData.ior;
+                    renderProcess->dynamicMaterialFragmentData[materialFlatIndex].perMaterialFlags =
+                        mat->dynamicUniformData.perMaterialFragmentFlags;
+                }
+            }
             
             // Game::GameData::AllocationMagicNumbers::LIGHTS_COUNT
             if(gameWorlds[w]->lightComponents != nullptr)
@@ -537,25 +490,49 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
                         CLight* light = gameWorlds[w]->lightComponents->items[chunk][i];
                         if (light->id.IsCleared()) 
                             continue;
-                        const size_t globalIndex = LightsGetFlatIndexForGlobalDynamicUniformData(light->id, gameWorlds, w);
                         glm::mat4 matr = light->GetShaderMatrix();
                         if (!light->IsVisible() || !light->GetOwner()->IsEnabled())
                             matr[0].w = 0.0f;
-                        renderProcess->staticFragmentUniformData.lights[i] = matr;
+                        //renderProcess->lightsUniformData.allLights[i] = matr;
+                        const size_t globalIndex = LightsGetFlatIndexForGlobalDynamicUniformData(light->id, gameWorlds, w);
+                        renderProcess->lightsUniformData.allLights[globalIndex] = matr;
                     }
                 }
             }
-                    renderProcess->staticFragmentUniformData.screenSizePixels =
+        }
+        
+        float ipd = glm::distance(glm::vec3(renderProcess->perFrameVertexData.viewMatrixes.at(0)[3]),
+                    glm::vec3(renderProcess->perFrameVertexData.viewMatrixes.at(
+                        1)[3])); // [tdbe] TODO: is this the right way to get ipd? khronos forum trolls be out there
+                                // gaslighting that there's no ipd in the api because "ipd isn't a thing any more";
+                                // but hoo-mans still have 2 eyes, and in shaders I still want to know
+                                // how far away the other eye is.
+
+        renderProcess->perFrameVertexData.ipd = ipd;
+        renderProcess->perFrameVertexData.time = time;
+        renderProcess->perFrameVertexData.inLocomotion = (int)playerIsInChaperone;
+        renderProcess->perFrameVertexData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::LEFT) =
+            cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::LEFT];
+        renderProcess->perFrameVertexData.handsWorldMatrixes.at((int)Inputspace::ControllerEnum::RIGHT) =
+            cameraMatrix * inputData.controllerAimPoseMatrixes[(int)Inputspace::ControllerEnum::RIGHT];
+        auto eyePoses = headset->getEyePoses();
+        glm::mat4 invCameraMatrix = glm::inverse(cameraMatrix);
+        for (size_t eyeIndex = 0u; eyeIndex < headset->getEyeCount(); ++eyeIndex)
+        {
+            renderProcess->perFrameVertexData.viewMatrixes.at(eyeIndex) =
+                headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
+            glm::mat4 cam = cameraMatrix * inputData.eyePoseMatrixes[eyeIndex];
+            renderProcess->perFrameVertexData.cameraWorldMatrixes.at(eyeIndex) = cam;
+            renderProcess->perFrameVertexData.viewProjectionMatrixes.at(eyeIndex) =
+                headset->getEyeProjectionMatrix(eyeIndex) * headset->getEyeViewMatrix(eyeIndex) * invCameraMatrix;
+        }
+        
+        renderProcess->perFrameFragmentData.screenSizePixels =
             glm::vec2(headset->getEyeResolution(0).width, headset->getEyeResolution(0).height);
-        renderProcess->staticFragmentUniformData.ipd = ipd;
-        renderProcess->staticFragmentUniformData.time = time;
+        renderProcess->perFrameFragmentData.ipd = ipd;
+        renderProcess->perFrameFragmentData.time = time;
 
         renderProcess->UpdateUniformBufferData(); 
-        }
-
-        
-
-   
     }
     
     const std::array clearValues = { VkClearValue({ 0.01f, 0.01f, 0.01f, 1.0f }), VkClearValue({ 1.0f, 0u }) };
@@ -588,7 +565,7 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
         viewport. The other way around (render area smaller than the viewport) will result 
         in undefined values in the framebuffer.
 
-        Scissor: is the area where you can render, this is similar to viewport in that regard 
+        VkRect2D Scissor: is the area where you can render, this is similar to viewport in that regard 
         but changing the scissor rectangle doesn't affect the coordinates.
 
         RenderArea: is the area of the framebuffer that will be changed by the renderpass. 
@@ -618,79 +595,105 @@ void Renderer::Render(const glm::mat4& cameraMatrix,
 
     // [tdbe] Drawcalls grouped per same render queue across worlds -> same pipeline data & material data -> draw model
     // Indirect Rendering, anyone? 🙃 https://vkguide.dev/docs/gpudriven/gpu_driven_engines/
-    const VkDescriptorSet descriptorSet = renderProcess->GetDescriptorSet();
-    Pipeline* lastpip = nullptr;
-    // [tdbe] we expect renderQueues number is the same count in all worlds (gameWorlds[w]->materialComponents->pools.size())
-    size_t renderQueues = gameData.TypeUIDs.materialRenderQueues.left.size();
+
+    const VkDeviceSize uniformBufferOffsetAlignment = context->getUniformBufferOffsetAlignment();
+    // [tdbe] the strides of the dynamic arrays in the uniform buffer (the same layout the AllocateDescriptorSetsUniformBuffers uses).
+    const VkDeviceSize materialVertexStride =
+        util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicMaterialVertexData)), uniformBufferOffsetAlignment);
+    const VkDeviceSize materialFragmentStride =
+        util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicMaterialFragmentData)), uniformBufferOffsetAlignment);
+    const VkDeviceSize transformStride =
+        util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicTransformData)), uniformBufferOffsetAlignment);
+
+    // [tdbe] set 0: per-frame globals which are bound once per frame so no dynamic offsets
+    // [khronos]: "Once bound, a descriptor set affects rendering of subsequent commands that interact
+    // with the given pipeline type in the command buffer until either a different set is bound to the same set
+    // number, or the set is disturbed" - and binding a pipeline does NOT disturb the sets (all our pipelines share this layout).
+    {
+        const VkDescriptorSet perFrameSet = renderProcess->GetDescriptorSet(RenderProcess::DESC_SET_PER_FRAME);
+        // [tdbe] yes we re-recorded the entire command buffer and bind every frame, even if nothing changed,
+        // but it's just the command handle and offset value, it's not "the data" being uploaded to the GPU.
+        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,
+                                RenderProcess::DESC_SET_PER_FRAME, 1u, &perFrameSet, 0u, nullptr);
+    }
+
+    // [tdbe] we expect that the renderQueues number is the same count in all worlds (gameWorlds[w]->materialComponents->pools.size())
+    size_t renderQueues = gameData.TypeUIDs.pipelineRenderQueues.left.size();
     for(size_t p = 0; p < renderQueues; p++)
     {
         for(size_t w = 0; w < gameWorlds.size(); w++)
         {
             // [tdbe] TODO: run a job per chunk here?
-            for (size_t chunk = 0; chunk <= gameWorlds[w]->materialComponents->pools[p]->MaxUsedTile(); chunk++)
+            for (size_t chunk = 0; chunk <= gameWorlds[w]->renderPipelinesAndRenderQueue->pools[p]->MaxUsedTile(); chunk++)
             {
-                for (size_t i = 0; i < gameWorlds[w]->materialComponents->pools[p]->items[chunk].size(); i++)
+                for (size_t i = 0; i < gameWorlds[w]->renderPipelinesAndRenderQueue->pools[p]->items[chunk].size(); i++)
                 {
-                    CMaterial* mat = gameWorlds[w]->materialComponents->pools[p]->items[chunk][i];
-                    if (mat->id.IsCleared() || !mat->IsVisible())
+                    auto pipeline = gameWorlds[w]->renderPipelinesAndRenderQueue->pools[p]->items[chunk][i];
+                    if(pipeline->id.IsCleared())
                         continue;
-
-                    Pipeline* pip = mat->GetPipeline();
-                    if (lastpip != pip)
+                    if(!pipeline->IsValid())
+                        util::DebugError("\n[Game][Renderer][Render]\t\t ERROR: pipeline's vulkan state not set. Pipeline: "+pipeline->id.PrintGlobalUidToString()+". Did you somehow build an unfinished pipeline component into the pool?");
+                        
+                    // [khronos]: "Once bound, a pipeline binding affects subsequent commands that interact with the given
+                    // pipeline type in the command buffer until a different pipeline of the same type is bound to the bind
+                    // point, or until the pipeline bind point is disturbed by binding a shader object"
+                    pipeline->bindPipeline(commandBuffer);
+                        
+                    for(auto matId : pipeline->GetMaterialIdsUsingThisPipeline())
                     {
-                        // khronos: "Once bound, a pipeline binding affects subsequent commands that interact with the given
-                        // pipeline type in the command buffer until a different pipeline of the same type is bound to the bind
-                        // point, or until the pipeline bind point is disturbed by binding a shader object"
-                        mat->GetPipeline()->bindPipeline(commandBuffer);
-                    }
-                    lastpip = pip;
-
-                    // [tdbe] TODO: create a per-material buffer for e.g. brdf, colors, textures etc.
-
-                    // [tdbe] now per entity object & model:
-                    auto entityOwnerIDsOfMat = mat->GetOwnerIDs();
-                    // [tdbe] TODO: this is really annoying, we are 100% cache-missing pool-hopping all entities that have this material.
-                    // It could be any (large) number of entities in any entities chunk and in any order.
-                    // - we could run a job that sorts the owner IDs (they have comparison op overloads) and then spawn jobs per chunk?
-                    for (int j = 0; j < entityOwnerIDsOfMat.size(); j++)
-                    {
-                        GameEntity* gameEntity = GameData::Instance().GetEntity(entityOwnerIDsOfMat[j]);
-                        if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
+                        CMaterial* mat = gameWorlds[w]->materialComponents->GetItem(matId);
+                        if (mat->id.IsCleared() || !mat->IsVisible())
                             continue;
+                        
+                        // [tdbe] set 1: per material data, bound once per material with dynamic offsets pointing at the current material's slot
+                        const size_t materialFlatIndex = MaterialsGetFlatIndexForGlobalDynamicUniformData(matId, gameWorlds, w);
+                        {
+                            const VkDescriptorSet materialSet = renderProcess->GetDescriptorSet(RenderProcess::DESC_SET_MATERIAL);
+                            const uint32_t materialOffsets[2] =
+                                {static_cast<uint32_t>(materialVertexStride * static_cast<VkDeviceSize>(materialFlatIndex)),
+                                 static_cast<uint32_t>(materialFragmentStride * static_cast<VkDeviceSize>(materialFlatIndex))};
+                            // [tdbe] yes we re-recorded the entire command buffer and bind every frame, even if nothing changed,
+                            // but it's just the command handle and offset value, it's not "the data" being uploaded to the GPU.
+                            vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,
+                                                    RenderProcess::DESC_SET_MATERIAL, 1u, &materialSet, 2u, materialOffsets);
+                        }
 
-                        const size_t globalIndex = RenderablesGetFlatIndexForGlobalDynamicUniformData(gameEntity->id, gameWorlds, w);
-                        // Bind the uniform buffer for per model/mesh dynamic, vertex
-                        // [tdbe] count for multiple dynamic buffers and offsets,
-                        // because we made e.g. a dynamic buffer for vertex * objects, and one for fragment * objects
-                        const uint32_t dynamicOffsetsCount = 2u;
-                        uint32_t uniformBufferDynamicOffsets[2];
-                        uniformBufferDynamicOffsets[0] = static_cast<uint32_t>(
-                            util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicVertexUniformData)),
-                                        context->getUniformBufferOffsetAlignment()) *
-                            static_cast<VkDeviceSize>(globalIndex));
-                        uniformBufferDynamicOffsets[1] = static_cast<uint32_t>(
-                            util::align(static_cast<VkDeviceSize>(sizeof(RenderProcess::DynamicFragmentUniformData)),
-                                        context->getUniformBufferOffsetAlignment()) *
-                            static_cast<VkDeviceSize>(globalIndex));
-                        // [tdbe] khronos: "Once bound, a descriptor set affects rendering of subsequent commands that interact
-                        // with the given pipeline type in the command buffer until either a different set is bound to the same set
-                        // number, or the set is disturbed"
-                        // TODO: Shouldn't the descriptorSet be optimized / split so we bind only the actual per-object dynamic descriptor/offsets 
-                        // here, and the more global ones further up e.g. per material?
-                        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0u, 1u,
-                                                &descriptorSet, dynamicOffsetsCount, uniformBufferDynamicOffsets);
+                        // [tdbe] now per entity object & model:
+                        auto entityOwnerIDsOfMat = mat->GetOwnerIDs();
+                        // [tdbe] TODO: this is annoying, we are 100% cache-missing pool-hopping through a pyramid to sort drawcalls to get to the entities that have this material.
+                        // - we could run a job that sorts the owner IDs (they have comparison op overloads) and then spawn jobs per chunk? How much can be saved before Vulkan drawcall threading limits?
+                        for (int j = 0; j < entityOwnerIDsOfMat.size(); j++)
+                        {
+                            GameEntity* gameEntity = GameData::Instance().GetEntity(entityOwnerIDsOfMat[j]);
+                            if (gameEntity->id.IsCleared() || !gameEntity->IsEnabled())
+                                continue;
 
-                        CModel* model = gameEntity->GetComponentByTypeIndex<Game::CModel>();
-                        // [tdbe] the instance ID of the first instance to draw. (fed into gl_InstanceIndex in the vertex shader)
-                        uint32_t firstInstance;
-                        if (mat->instanceCount > 1)
-                            firstInstance = mat->firstInstance;
-                        else
-                            firstInstance = (uint32_t)j;// [tdbe] a nice hack to know in the shader the #'th mesh rendered with this material.
+                            // [tdbe] set 2: per transform data
+                            // [tdbe] this is what points the current drawcall to the index of the dynamic uniform data we set into e.g. `renderProcess->dynamicTransformData[globalIndex]`
+                            const size_t globalIndex = RenderablesGetFlatIndexForGlobalDynamicUniformData(gameEntity->id, gameWorlds, w);
+                            {
+                                const VkDescriptorSet transformSet = renderProcess->GetDescriptorSet(RenderProcess::DESC_SET_TRANSFORM);
+                                const uint32_t transformOffset =
+                                    static_cast<uint32_t>(transformStride * static_cast<VkDeviceSize>(globalIndex));
+                                // [tdbe] yes we re-recorded the entire command buffer and bind every frame, even if nothing changed,
+                                // but it's just the command handle and offset value, it's not "the data" being uploaded to the GPU.
+                                vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,
+                                                        RenderProcess::DESC_SET_TRANSFORM, 1u, &transformSet, 1u, &transformOffset);
+                            }
+                            
+                            // TODO: we should sort by model here after sorting by queue>pipeline>material, not by entity and then get the models out of order
+                            CModel* model = gameEntity->GetComponentByTypeIndex<Game::CModel>();
+                            // [tdbe] the instance ID of the first instance to draw. (fed into gl_InstanceIndex in the vertex shader)
+                            uint32_t firstInstance;
+                            if (mat->instanceCount > 1)
+                                firstInstance = mat->firstInstance;
+                            else
+                                firstInstance = (uint32_t)j;// [tdbe] a nice hack to know in the shader the #'th mesh rendered with this material.
 
-                        // [tdbe] drawcall
-                        vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(model->indexCount), mat->instanceCount,
-                                        static_cast<uint32_t>(model->firstIndex), 0u, firstInstance);
+                            // [tdbe] drawcall
+                            vkCmdDrawIndexed(commandBuffer, static_cast<uint32_t>(model->indexCount), mat->instanceCount,
+                                            static_cast<uint32_t>(model->firstIndex), 0u, firstInstance);
+                        }
                     }
                 }
             }
@@ -756,20 +759,9 @@ VkSemaphore Renderer::getCurrentPresentableSemaphore() const
     return renderProcessesCircularBuffer.at(currentRenderProcessIndex)->GetPresentableSemaphore();
 }
 
-void Renderer::ClearPipelines()
-{
-    for (size_t i = 0; i < pipelines.size(); i++)
-    {
-        // vkDestroyPipeline(device, materials[i]->pipeline, nullptr);
-        delete pipelines[i];
-    }
-}
-
 Renderer::~Renderer()
 {
     delete vertexIndexBuffer;
-
-    ClearPipelines();
 
     const VkDevice device = context->getVkDevice();
     if (device)
@@ -780,9 +772,12 @@ Renderer::~Renderer()
             vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
         }
 
-        if (descriptorSetLayout)
+        for (VkDescriptorSetLayout& layout : descriptorSetLayouts)
         {
-            vkDestroyDescriptorSetLayout(device, descriptorSetLayout, nullptr);
+            if (layout)
+            {
+                vkDestroyDescriptorSetLayout(device, layout, nullptr);
+            }
         }
 
         if (descriptorPool)

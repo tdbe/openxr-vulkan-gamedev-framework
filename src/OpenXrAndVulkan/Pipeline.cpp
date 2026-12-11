@@ -1,44 +1,56 @@
 
 #include "Pipeline.h"
+#include "../GameData/GameData.h"
 
-Pipeline::Pipeline(const Context* context,
+using namespace Game;
+
+CRenderPipeline::CRenderPipeline()
+{
+  valid = false;
+}
+
+void CRenderPipeline::SetPipelineData(const std::string&& vertexShaderFilename,
+                                      const std::string&& fragmentShaderFilename,
+                                      const PipelineMaterialPayload&& pipelineData)
+{
+  CRenderPipeline::SetVertShaderName(vertexShaderFilename);
+  CRenderPipeline::SetFragShaderName(fragmentShaderFilename);
+  this->pipelineData = pipelineData;
+  valid = false;
+}
+
+void CRenderPipeline::RendererSetup(const Context* context,
                    VkPipelineLayout pipelineLayout,
                    VkRenderPass renderPass,
-                   const std::string& vertexShaderFilename,
-                   const std::string& fragmentShaderFilename,
                    const std::vector<VkVertexInputBindingDescription>& vertexInputBindingDescriptions,
-                   const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions,
-                   const PipelineMaterialPayload& pipelineData
-                   ) : context(context), pipelineData(pipelineData)
+                   const std::vector<VkVertexInputAttributeDescription>& vertexInputAttributeDescriptions)
 {
+  this->context = context;
   const VkDevice device = context->getVkDevice();
-
-  this->pipelineData = pipelineData;
-  vertShaderHashedName = std::hash<std::string>()(vertexShaderFilename);
-  fragShaderHashedName = std::hash<std::string>()(fragmentShaderFilename);
-
+  
   // Load the vertex shader
   VkShaderModule vertexShaderModule;
-  if (!util::loadShaderFromFile(device, vertexShaderFilename, vertexShaderModule))
+  if (!util::loadShaderFromFile(device, GetVertShaderName(), vertexShaderModule))
   {
     std::stringstream s;
-    s << "Vertex shader \"" << vertexShaderFilename << "\"";
+    s << "Vertex shader \"" << GetVertShaderName() << "\"";
     util::LogError(Error::FileMissing, s.str());
     valid = false;
     return;
   }
-
+  
   // Load the fragment shader
   VkShaderModule fragmentShaderModule;
-  if (!util::loadShaderFromFile(device, fragmentShaderFilename, fragmentShaderModule))
+  if (!util::loadShaderFromFile(device, GetFragShaderName(), fragmentShaderModule))
   {
     std::stringstream s;
-    s << "Fragment shader \"" << fragmentShaderFilename << "\"";
+    s << "Fragment shader \"" << GetFragShaderName() << "\"";
     util::LogError(Error::FileMissing, s.str());
     valid = false;
     return;
   }
-
+  
+  
   VkPipelineShaderStageCreateInfo pipelineShaderStageCreateInfoVertex{
     VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO
   };
@@ -147,7 +159,7 @@ Pipeline::Pipeline(const Context* context,
   valid = true;
 }
 
-Pipeline::~Pipeline()
+CRenderPipeline::~CRenderPipeline()
 {
   const VkDevice device = context->getVkDevice();
   if (device && vkPipeline)
@@ -157,24 +169,115 @@ Pipeline::~Pipeline()
 }
 
 /// [tdbe] khronos: Once bound, a pipeline binding affects subsequent commands that interact with the given pipeline type in the command buffer until a different pipeline of the same type is bound to the bind point, or until the pipeline bind point is disturbed by binding a shader object
-void Pipeline::bindPipeline(VkCommandBuffer commandBuffer) const
+void CRenderPipeline::bindPipeline(VkCommandBuffer commandBuffer) const
 {
   vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, vkPipeline);
 }
 
-bool Pipeline::IsValid() const
+bool CRenderPipeline::IsValid() const
 {
   return valid;
 }
 
-const size_t Pipeline::GetVertShaderHashedName() const{
+const size_t CRenderPipeline::GetVertShaderHashedName() const{
   return vertShaderHashedName;
 }
 
-const size_t Pipeline::GetFragShaderHashedName() const{
+const size_t CRenderPipeline::GetFragShaderHashedName() const{
   return fragShaderHashedName;
 }
 
-const PipelineMaterialPayload& Pipeline::GetPipelineMaterialData() const{
+const PipelineMaterialPayload& CRenderPipeline::GetPipelineMaterialData() const{
   return pipelineData;
 }
+
+const std::string& CRenderPipeline::GetVertShaderName() const
+{
+    return GameData::Instance().shaderHashedPathNames.left.at(vertShaderHashedName);
+}
+
+const std::string& CRenderPipeline::GetFragShaderName() const
+{
+    return GameData::Instance().shaderHashedPathNames.left.at(fragShaderHashedName);
+}
+
+void CRenderPipeline::SetVertShaderName(std::string newVertShader)
+{
+    if(valid){
+        util::DebugError("[CRenderPipeline]["+ id.PrintGlobalUidToString() +"][" +
+                                            ">][SetVertShaderName]["+newVertShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
+    }
+    else{
+        size_t hash = std::hash<std::string>()(newVertShader);
+        vertShaderHashedName = hash;
+        auto itr = GameData::Instance().shaderHashedPathNames.left.find(hash);
+        if (itr != GameData::Instance().shaderHashedPathNames.left.end()) 
+        {
+            GameData::Instance().shaderHashedPathNames.left.replace_data(itr, newVertShader);
+        } 
+        else 
+        {
+            auto [itr, inserted] = GameData::Instance().shaderHashedPathNames.insert({hash, newVertShader});
+        }
+    }
+}
+
+void CRenderPipeline::SetFragShaderName(std::string newFragShader)
+{
+    if(valid){
+        util::DebugError("[CMaterial]["+ id.PrintGlobalUidToString() +"][" +
+                                            ">][SetFragShaderName]["+newFragShader+"]\t You're not allowed to change a material's shader (and pipeline) during play time / after the Render process has started.");
+    }
+    else{
+        size_t hash = std::hash<std::string>()(newFragShader);
+        fragShaderHashedName = hash;
+        auto itr = GameData::Instance().shaderHashedPathNames.left.find(hash);
+        if (itr != GameData::Instance().shaderHashedPathNames.left.end()) 
+        {
+            GameData::Instance().shaderHashedPathNames.left.replace_data(itr, newFragShader);
+        } 
+        else 
+        {
+            auto [itr, inserted] = GameData::Instance().shaderHashedPathNames.insert({hash, newFragShader});
+        }
+    }
+}
+
+void CRenderPipeline::RemoveMaterialFromPipeline(Game::GameDataId::ID matId)
+{
+  for (size_t i = 0u; i < materialIdsUsingThisPipeline.size(); i++)
+  {
+    if (materialIdsUsingThisPipeline[i].Equals(matId))
+    {
+      materialIdsUsingThisPipeline.erase(materialIdsUsingThisPipeline.begin() + i);
+      break;
+    }
+  }
+  if(materialIdsUsingThisPipeline.size() == 0)
+    id.Clear();
+}
+
+void CRenderPipeline::RemoveMaterialIdsFromPipeline()
+{
+  materialIdsUsingThisPipeline.clear();
+}
+
+void CRenderPipeline::AddMaterialToPipeline(Game::GameDataId::ID matId)
+{
+  if (matId.IsCleared())
+        std::throw_with_nested(std::exception(
+            ("[CRenderPipeline][AddMaterialToPipeline]\t You're trying to add a matId which is invalid (cleared): " +
+            matId.PrintGlobalUidToString() + " to Game Component: " + id.PrintGlobalUidToString() + ".")
+                .c_str()));
+
+    for (size_t i = 0u; i < materialIdsUsingThisPipeline.size(); i++)
+    {
+        if (materialIdsUsingThisPipeline[i].Equals(matId))
+        {
+            materialIdsUsingThisPipeline[i] = matId;
+            return;
+        }
+    }
+    materialIdsUsingThisPipeline.emplace_back(matId);
+}
+

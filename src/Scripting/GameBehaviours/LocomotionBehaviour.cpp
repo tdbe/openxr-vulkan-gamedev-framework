@@ -43,8 +43,7 @@ LocomotionBehaviour::LocomotionBehaviour(PlayerObject& playerObject,
         ->GetComponentByTypeIndex<CMaterial>();
     CMaterial* ceilingGridMat = vfxGameEntityObjects.GetItem(ceilingGridId)
         ->GetComponentByTypeIndex<CMaterial>();
-    CMaterial* handsMat = GameData::Instance().vfxEntityWorld->materialComponents->
-        typeVersionsToPoolsBimap.left.at(handsMaterialId.typeVersion)->GetItem(handsMaterialId);
+    CMaterial* handsMat = GameData::Instance().vfxEntityWorld->materialComponents->GetItem(handsMaterialId);
     
     CMaterial* chaperoneSkyMat = vfxGameEntityObjects.GetItem(chaperoneSkyboxId)
             ->GetComponentByTypeIndex<CMaterial>();
@@ -84,8 +83,7 @@ void LocomotionBehaviour::HandleVisualsState(const float deltaTime, const Inputs
         ->GetComponentByTypeIndex<CMaterial>();
     CMaterial* ceilingGridMat = vfxGameEntityObjects.GetItem(ceilingGridId)
         ->GetComponentByTypeIndex<CMaterial>();
-    CMaterial* handsMat = GameData::Instance().vfxEntityWorld->materialComponents->
-        typeVersionsToPoolsBimap.left.at(handsMaterialId.typeVersion)->GetItem(handsMaterialId);
+    CMaterial* handsMat = GameData::Instance().vfxEntityWorld->materialComponents->GetItem(handsMaterialId);
 
     CMaterial* chaperoneSkyMat = vfxGameEntityObjects.GetItem(chaperoneSkyboxId)
             ->GetComponentByTypeIndex<CMaterial>();
