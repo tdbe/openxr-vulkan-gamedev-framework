@@ -1,14 +1,21 @@
 #extension GL_EXT_multiview : enable
 
-layout(binding = 2) uniform DynVertBufData
+// [tdbe] per-material data (descriptor set 1, bound once per material). Must match the CPU side's <see cref="RenderProcess::DynamicMaterialVertexData"/>.
+layout(set = 1, binding = 0) uniform DynMatVertData
 {
-    mat4 worldMatrix;
     vec4 colorMultiplier;
     vec4 perMaterialFlags;
     int instanceCount;
-} dynVertBufData;
+} dynMatVertData;
 
-layout(binding = 0) uniform StaVertBufData
+// [tdbe] per-object data (descriptor set 2, only a buffer offset changes per drawcall). Must match the CPU side's <see cref="RenderProcess::DynamicTransformData"/>.
+layout(set = 2, binding = 0) uniform DynTransformData
+{
+    mat4 worldMatrix;
+} dynTransformData;
+
+// [tdbe] per-frame globals (descriptor set 0, bound once per frame). Must match the CPU side's <see cref="RenderProcess::PerFrameVertexData"/>.
+layout(set = 0, binding = 0) uniform PerFrameVertData
 {
     mat4 handsWorldMatrixes[2];
     mat4 cameraWorldMatrixes[2];
@@ -17,7 +24,7 @@ layout(binding = 0) uniform StaVertBufData
     float ipd; 
     float time;
     int inLocomotion;
-} staVertBufData;
+} perFrameVertData;
 
 layout(location = 0) in vec3 inPosition;
 layout(location = 1) in vec3 inNormal;
@@ -32,18 +39,18 @@ layout(location = 4) flat out vec4 objRot; // [tdbe] mesh rotation
 
 void main()
 {
-  vec4 pos = dynVertBufData.worldMatrix * vec4(inPosition, 1.0);
-  mat4 projMat = staVertBufData.viewProjectonMatrixes[gl_ViewIndex];
+  vec4 pos = dynTransformData.worldMatrix * vec4(inPosition, 1.0);
+  mat4 projMat = perFrameVertData.viewProjectonMatrixes[gl_ViewIndex];
   //projMat[3].w = 1;
   gl_Position = projMat * pos;
   fragWorldPos = pos.xyz;
   uvCoords = uv;
-  objPosition = vec4(dynVertBufData.worldMatrix[3].x, dynVertBufData.worldMatrix[3].y, dynVertBufData.worldMatrix[3].z, 1);
+  objPosition = vec4(dynTransformData.worldMatrix[3].x, dynTransformData.worldMatrix[3].y, dynTransformData.worldMatrix[3].z, 1);
   
   // [tdbe] this will only work for 180 degrees (e.g. -90 to 90):
-  //objRot.x = acos(( normalize(dynVertBufData.worldMatrix[0]).x + normalize(dynVertBufData.worldMatrix[1]).y + normalize(dynVertBufData.worldMatrix[2]).z - 1)/2);
+  //objRot.x = acos(( normalize(dynTransformData.worldMatrix[0]).x + normalize(dynTransformData.worldMatrix[1]).y + normalize(dynTransformData.worldMatrix[2]).z - 1)/2);
   
-  mat4 rotMat = dynVertBufData.worldMatrix;
+  mat4 rotMat = dynTransformData.worldMatrix;
   rotMat[0] = normalize(rotMat[0]);// [tdbe] normalize to get rid of the object scale
   rotMat[1] = normalize(rotMat[1]);
   rotMat[2] = normalize(rotMat[2]);
@@ -55,10 +62,10 @@ void main()
   quatFromMat.z = (rotMat[1].x - rotMat[0].y)/( 4 * quatFromMat.w);
   objRot = quatFromMat;
 
-  objPosition.w = length(dynVertBufData.worldMatrix[0].xyz);// [tdbe] scale; we assume scale is the same on all axies
+  objPosition.w = length(dynTransformData.worldMatrix[0].xyz);// [tdbe] scale; we assume scale is the same on all axies
   objPosition.w /= 256; // [tdbe] todo: hack: the default scale is 256 in main.cpp
 
   // [tdbe] remove the "flat out" and "flat in" from color definitions if you're actually using vertex colors etc.
-  color.rgb = inColor * dynVertBufData.colorMultiplier.rgb;
-  color.a = dynVertBufData.colorMultiplier.a;
+  color.rgb = inColor * dynMatVertData.colorMultiplier.rgb;
+  color.a = dynMatVertData.colorMultiplier.a;
 }

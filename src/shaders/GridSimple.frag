@@ -2,21 +2,28 @@
 #include "_ProceduralGeometry.glsl"
 #include "_Lighting.glsl"
 
-layout(binding = 1) uniform StaFragUniData
+// [tdbe] per-frame globals (descriptor set 0, bound once per frame). Must match the CPU side's <see cref="RenderProcess::PerFrameFragmentData"/>.
+layout(set = 0, binding = 1) uniform PerFrameFragData
 { 
-    mat4[LIGHT_COUNT] allLights;
-    mat4 ambientLight; 
 	vec2 screenSizePixels;
 	float ipd;
 	float time;
-} staFragUniData;
+} perFrameFragData;
 
-layout(binding = 3) uniform DynFragUniData
+// [tdbe] dynamic uniform properties of each light source. Must match the CPU side's <see cref="RenderProcess::LightsUniformData"/>.
+layout(set = 0, binding = 2) uniform LightsData
 {
-    vec4 brdfData;// [tdbe] x: metallic, y: roughness, z: todo: clearcoat, w: procedural color flag & intensity
-    vec4 ior;// [tdbe] .w: overrides minimum brightness of the ambientLight (ie the ground side is usually the dark part you want to tweak)
-    vec4 perMaterialFlags;// [tdbe] w: change depth
-} dynFragUniData;
+	mat4[LIGHT_COUNT] allLights;// [tdbe] each matrix row is: const int COLOR = 0 (.w means disabled if 0.0); const int CENTRAL_VEC = 1 (and .w is radius); const int SHAPE_VEC_0 = 2; const int SHAPE_VEC_1 = 3;
+	mat4 ambientLight;// [tdbe] set of ambient / global illumination fake gradient colors
+} lightsData;
+
+// [tdbe] per-material data (descriptor set 1, bound once per material). Must match the CPU side's <see cref="RenderProcess::DynamicMaterialFragmentData"/>.
+layout(set = 1, binding = 1) uniform DynMatFragData
+{
+	vec4 brdfData;// [tdbe] x: metallic, y: roughness, z: todo: clearcoat, w: procedural color flag & intensity
+	vec4 ior;// [tdbe] .w: overrides minimum brightness of the ambientLight (ie the ground side is usually the dark part you want to tweak)
+	vec4 perMaterialFlags;// [tdbe] x: tunnelvision radius, w: change depth
+} dynMatFragData;
 
 layout(location = 0) in vec3 fragWorldPos;
 layout(location = 1) flat in vec4 color;
@@ -42,7 +49,7 @@ void main()
     pos = rotateWithQuat(pos.xyz, objRot);
 
     const float scale = objPosition.w;
-    const float animation = abs(sin(staFragUniData.time + pos.x / 10.0 + pos.z / 10.0));
+    const float animation = abs(sin(perFrameFragData.time + pos.x / 10.0 + pos.z / 10.0));
     const float crossThickness = scale * 0.01125 + animation * 0.0025;
     const float crossThickness2 = crossThickness * 2.125;
     const float crossLength = scale * 0.05625 + animation * 0.01;
@@ -61,9 +68,9 @@ void main()
         outColor.rgb = mix(backgroundColor, color.xyz, fade * fade);
         outColor.a = fade;
 
-        if(dynFragUniData.perMaterialFlags.w < 1.0)
+        if(dynMatFragData.perMaterialFlags.w < 1.0)
         {
-            gl_FragDepth = dynFragUniData.perMaterialFlags.w;
+            gl_FragDepth = dynMatFragData.perMaterialFlags.w;
         }
     }
     else if ((isOnGrid(gx, crossThickness2) && isOnGrid(gz, crossLength2)) || 
@@ -73,11 +80,11 @@ void main()
         const float fade = clamp(1.0 - (length(pos.xz) / fadeLength), 0.0, 1.0);
         outColor.rgb = mix(backgroundColor, mix(backgroundColor, -color.xyz, 0.5), fade * fade);
         outColor.a = fade;
-        gl_FragDepth = dynFragUniData.perMaterialFlags.w;
+        gl_FragDepth = dynMatFragData.perMaterialFlags.w;
     }
     else
     {
-        if(dynFragUniData.perMaterialFlags.w < 1.0)
+        if(dynMatFragData.perMaterialFlags.w < 1.0)
         {
             gl_FragDepth = 1;
         }

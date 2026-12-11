@@ -59,7 +59,7 @@ float getChaperoneTunnelDist(vec2 screenspacePos01, float ipd, int glViewIndex)
 {
 	// [tdbe] annoying that all we get screenspace-wise by default in vulkan is gl_FragCoord (which is in pixels), and we don't at least also get the view size in pixels with it
 	// https://www.khronos.org/opengl/wiki/Fragment_Shader
-	//const vec2 screenspacePos01 = gl_FragCoord.xy / staFragUniData.screenSizePixels;
+	//const vec2 screenspacePos01 = gl_FragCoord.xy / perFrameFragData.screenSizePixels;
 	
 	// [tdbe] for screen recording so it's less boring, less small:
 	//screenspacePos01+= vec2(0.6, 0.6);

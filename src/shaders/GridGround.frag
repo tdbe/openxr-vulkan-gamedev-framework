@@ -3,21 +3,28 @@
 #include "_ProceduralGeometry.glsl"
 #include "_Lighting.glsl"
 
-layout(binding = 1) uniform StaFragUniData
+// [tdbe] per-frame globals (descriptor set 0, bound once per frame). Must match the CPU side's <see cref="RenderProcess::PerFrameFragmentData"/>.
+layout(set = 0, binding = 1) uniform PerFrameFragData
 { 
-    mat4[LIGHT_COUNT] allLights;
-    mat4 ambientLight; 
 	vec2 screenSizePixels;
 	float ipd;
 	float time;
-} staFragUniData;
+} perFrameFragData;
 
-layout(binding = 3) uniform DynFragUniData
+// [tdbe] dynamic uniform properties of each light source. Must match the CPU side's <see cref="RenderProcess::LightsUniformData"/>.
+layout(set = 0, binding = 2) uniform LightsData
 {
-    vec4 brdfData;// [tdbe] x: metallic, y: roughness, z: todo: clearcoat, w: procedural color flag & intensity
-    vec4 ior;// [tdbe] .w: overrides minimum brightness of the ambientLight (ie the ground side is usually the dark part you want to tweak)
-    vec4 perMaterialFlags;// [tdbe] x: tunnelvision radius; y: ring wobble stability (1 = stable, 0 = wild); z: ring & chaperone fade (0 is not faded, 1 is faded); w: change the sky's own depth
-} dynFragUniData;
+	mat4[LIGHT_COUNT] allLights;// [tdbe] each matrix row is: const int COLOR = 0 (.w means disabled if 0.0); const int CENTRAL_VEC = 1 (and .w is radius); const int SHAPE_VEC_0 = 2; const int SHAPE_VEC_1 = 3;
+	mat4 ambientLight;// [tdbe] set of ambient / global illumination fake gradient colors
+} lightsData;
+
+// [tdbe] per-material data (descriptor set 1, bound once per material). Must match the CPU side's <see cref="RenderProcess::DynamicMaterialFragmentData"/>.
+layout(set = 1, binding = 1) uniform DynMatFragData
+{
+	vec4 brdfData;// [tdbe] x: metallic, y: roughness, z: todo: clearcoat, w: procedural color flag & intensity
+	vec4 ior;// [tdbe] .w: overrides minimum brightness of the ambientLight (ie the ground side is usually the dark part you want to tweak)
+	vec4 perMaterialFlags;// [tdbe] x: tunnelvision radius, w: change depth
+} dynMatFragData;
 
 layout(location = 0) in vec3 fragWorldPos;
 layout(location = 1) flat in vec4 color;
@@ -38,16 +45,16 @@ void main()
 		//if(mix(isDithered(gl_FragCoord.xy, inColor.a), isDithered(uv.xy*DITHER_UV_TEXELSCALE*0.5, inColor.a), 0.5) <= 0.0)
 			discard;// [tdbe] maybe still write to fragdepth if you need.
 	}
-    float fragdepth = max(dynFragUniData.perMaterialFlags.w, gl_FragCoord.z);
+    float fragdepth = max(dynMatFragData.perMaterialFlags.w, gl_FragCoord.z);
 
-    if(dynFragUniData.perMaterialFlags.w < 1.0)
+    if(dynMatFragData.perMaterialFlags.w < 1.0)
     {
         //The gl_FragCoord.z component is the depth value that would be used for the fragment's depth if no shader contained any writes to gl_FragDepth. 
         vec3 pos = fragWorldPos - objPosition.xyz;
         pos = rotateWithQuat(pos.xyz, objRot);
 
         const float scale = objPosition.w;
-        const float animation = abs(sin(staFragUniData.time + pos.x / 10.0 + pos.z / 10.0));
+        const float animation = abs(sin(perFrameFragData.time + pos.x / 10.0 + pos.z / 10.0));
         const float crossThickness = scale * 0.01125 + animation * 0.0025;
         const float crossThickness2 = crossThickness * 2.125;
         const float crossLength = scale * 0.05625 + animation * 0.01;
@@ -59,26 +66,26 @@ void main()
 
         const float gx = mod(pos.x, 1.0);
         const float gz = mod(pos.z, 1.0);
-        vec2 screenspacePos01 = gl_FragCoord.xy / staFragUniData.screenSizePixels;
+        vec2 screenspacePos01 = gl_FragCoord.xy / perFrameFragData.screenSizePixels;
         // [tdbe] this curl noise is not necessary, it's just to look cool :) 
 	    // piyushslayer for flame
-	    //const vec3 curlWorleyFbm = fbmCurlWorley(screenspacePos01, 8.0, staFragUniData.time);
+	    //const vec3 curlWorleyFbm = fbmCurlWorley(screenspacePos01, 8.0, perFrameFragData.time);
         //float curl = curlWorleyFbm.r * 0.625 + curlWorleyFbm.g * 0.25 + curlWorleyFbm.b * 0.125;//625
 	    // magician0809
-        const float time = staFragUniData.time*0.33;
+        const float time = perFrameFragData.time*0.33;
         // [tdbe] we need identical position for both eyes when we sample the noise else it will be different noise seeds per eye (so we can't use e.g. screenspace)
 		vec2 coords4Noise = (cyclopsNoiseSeed.xy/cyclopsNoiseSeed.z);
-		coords4Noise = remapInterval(rotateZ(coords4Noise, staFragUniData.time), 0.0, 1.0, 1.0, 1.2);
+		coords4Noise = remapInterval(rotateZ(coords4Noise, perFrameFragData.time), 0.0, 1.0, 1.0, 1.2);
 		const vec3 curl3 = (curl_noise_m0(coords4Noise, 8.0, time));
 
 	    //float curl = curl3.r * 0.5 + curl3.g * 0.25 + curl3.b * 0.125;//625
 	    float curl = (curl3.r * 1.85 + curl3.g * 1.25 + curl3.b * 0.55);
-	    screenspacePos01 = mix(screenspacePos01, screenspacePos01 * curl, mix(curl * 0.225, curl * 0.0125, dynFragUniData.perMaterialFlags.y));
-        const float tunnelDF = getChaperoneTunnelDist(screenspacePos01, staFragUniData.ipd, glViewIndex);
+	    screenspacePos01 = mix(screenspacePos01, screenspacePos01 * curl, mix(curl * 0.225, curl * 0.0125, dynMatFragData.perMaterialFlags.y));
+        const float tunnelDF = getChaperoneTunnelDist(screenspacePos01, perFrameFragData.ipd, glViewIndex);
 
-        const float animationRing = abs(sin(staFragUniData.time));
+        const float animationRing = abs(sin(perFrameFragData.time));
         const float thicknessRing = 0.9875 + animationRing * 0.0125;
-	    const float ringDF = pow(getRingDF(tunnelDF, dynFragUniData.perMaterialFlags.x) * thicknessRing, 14);//12
+	    const float ringDF = pow(getRingDF(tunnelDF, dynMatFragData.perMaterialFlags.x) * thicknessRing, 14);//12
         // [tdbe] the middle part of the ring
         const float ringDF_innerHalf = clamp(remapInterval(ringDF, 0.5, 1.0, 0.0, 1.0), 0.0, 1.0);
         // [tdbe] the outer glow part of the ring (both on the inside and the outside of the portal)
@@ -105,9 +112,9 @@ void main()
 
         outColor.a = max(outColor.a * color.a, ringDF);
 
-        if(tunnelDF > dynFragUniData.perMaterialFlags.x)
+        if(tunnelDF > dynMatFragData.perMaterialFlags.x)
         {
-            gl_FragDepth = dynFragUniData.perMaterialFlags.w;
+            gl_FragDepth = dynMatFragData.perMaterialFlags.w;
         }
         else // [tdbe] inside tunnel // [tdbe] TODO: a tunnel copy is no longer necessary in the ground grid (see txt) take it out
         {
@@ -115,10 +122,10 @@ void main()
             const float stronk = pow(ringDF, 3.0);
             outColor.a *= max(stronk, auraFade-ringDF);
             /*
-            if(dynFragUniData.perMaterialFlags.w < fragdepth)
+            if(dynMatFragData.perMaterialFlags.w < fragdepth)
             {
                 // [tdbe] Note: this is just an optional depth trick to alter how the ring glow appears to intersect with objects at different depths.
-                gl_FragDepth = mix(fragdepth, dynFragUniData.perMaterialFlags.w, stronk);
+                gl_FragDepth = mix(fragdepth, dynMatFragData.perMaterialFlags.w, stronk);
                 outColor.rgb = mix(outColor.rgb, ringCentreColor1, gl_FragDepth * stronk);
             }
             else */
@@ -130,16 +137,16 @@ void main()
             (isOnGrid(gz, crossThickness) && isOnGrid(gx, crossLength)))
         {
             outColor.rgb = mix(outColor.rgb, color.xyz, fadeCrosses2);
-            gl_FragDepth = dynFragUniData.perMaterialFlags.w;
+            gl_FragDepth = dynMatFragData.perMaterialFlags.w;
         }
         else if ((isOnGrid(gx, crossThickness2) && isOnGrid(gz, crossLength2)) || 
                 (isOnGrid(gz, crossThickness2) && isOnGrid(gx, crossLength2)))
         {
             outColor.rgb = mix(outColor.rgb, mix(outColor.rgb, -color.xyz, 0.5), fadeCrosses2);
-            gl_FragDepth = dynFragUniData.perMaterialFlags.w;
+            gl_FragDepth = dynMatFragData.perMaterialFlags.w;
         }
 
-        outColor.rgb = mix(outColor.rgb, vec3(0.025, 0.025, 0.025), dynFragUniData.perMaterialFlags.z * ringDF);
+        outColor.rgb = mix(outColor.rgb, vec3(0.025, 0.025, 0.025), dynMatFragData.perMaterialFlags.z * ringDF);
         //outColor.rgb = mix(addFog(outColor.rgb, vec3(0.5, 0.46, 0.54), 0.02), outColor.rgb, ringDF * 1.05);  
         outColor.rgb = mix(addFog(outColor.rgb, vec3(0.45, 0.41, 0.49), 0.024), outColor.rgb, ringDF * 1.05);  
         //outColor.rgb = mix(addFog(outColor.rgb, vec3(0.43, 0.39, 0.47), 0.033), outColor.rgb, ringDF * 1.05);  
